@@ -1,24 +1,20 @@
 import { Body, Controller, Get, Module, Post } from "@nestjs/common";
-import { mockReviews } from "@companion/shared";
+import { MarketplaceService } from "../marketplace/marketplace.service";
 
 @Controller("reviews")
 class ReviewsController {
+  constructor(private readonly marketplace: MarketplaceService) {}
+
   @Get()
   list() {
-    return {
-      data: mockReviews,
-      moderationRequired: true,
-    };
+    return this.marketplace.reviews();
   }
 
   @Post()
-  create(@Body() body: { rating: number; content?: string }) {
-    return {
-      id: "review_mock",
-      rating: body.rating,
-      content: body.content ?? "",
-      reviewStatus: "pending_review",
-    };
+  create(
+    @Body() body: { bookingId?: string; rating: number; content?: string },
+  ) {
+    return this.marketplace.createReview(body);
   }
 }
 

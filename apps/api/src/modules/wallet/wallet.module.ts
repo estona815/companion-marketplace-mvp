@@ -1,36 +1,19 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Get,
-  Headers,
-  Module,
-  Post,
-} from "@nestjs/common";
-import {
-  createMockLedgerEvent,
-  mockLedgerEvents,
-  mockWallet,
-} from "@companion/shared";
+import { Body, Controller, Get, Headers, Module, Post } from "@nestjs/common";
+import { requireIdempotencyKey } from "../../common/request";
+import { MarketplaceService } from "../marketplace/marketplace.service";
 
 @Controller()
 class WalletController {
+  constructor(private readonly marketplace: MarketplaceService) {}
+
   @Get("wallet")
   wallet() {
-    return {
-      ...mockWallet,
-      paymentProvider: "mock_payment_provider",
-      productionPaymentsEnabled: false,
-    };
+    return this.marketplace.wallet();
   }
 
   @Get("ledger")
   ledger() {
-    return {
-      data: mockLedgerEvents,
-      appendOnly: true,
-      serverAuthoritative: true,
-    };
+    return this.marketplace.ledger();
   }
 
   @Post("coins/purchase")
@@ -38,23 +21,10 @@ class WalletController {
     @Headers("idempotency-key") idempotencyKey: string | undefined,
     @Body() body: { packageCoin: number },
   ) {
-    if (!idempotencyKey) {
-      throw new BadRequestException("Idempotency-Key header is required.");
-    }
-
-    return {
-      provider: "mock_payment_provider",
-      productionPaymentsEnabled: false,
-      idempotencyKey,
-      amountCoin: body.packageCoin,
-      status: "sandbox_only",
-      ledgerEvent: createMockLedgerEvent({
-        eventType: "coin_purchase",
-        amountCoin: body.packageCoin,
-        idempotencyKey,
-        description: "Mock coin purchase; no real payment captured",
-      }),
-    };
+    return this.marketplace.purchaseCoins(
+      requireIdempotencyKey(idempotencyKey),
+      body,
+    );
   }
 }
 

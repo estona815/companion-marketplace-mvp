@@ -6,16 +6,19 @@ class ModerationController {
   constructor(private readonly moderation: ModerationService) {}
 
   @Get("rules")
-  rules() {
+  async rules() {
     return {
-      data: this.moderation.getRules(),
+      data: await this.moderation.getRules(),
       productionAiProviderEnabled: false,
     };
   }
 
   @Post("check")
-  check(@Body() body: { content: string }) {
-    return this.moderation.moderateContent(body.content ?? "");
+  async check(@Body() body: { content: string }) {
+    return this.moderation.moderateContent(body.content ?? "", {
+      sourceType: "moderation_check",
+      sourceId: "manual_check",
+    });
   }
 }
 

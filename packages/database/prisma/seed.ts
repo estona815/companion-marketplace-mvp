@@ -3,7 +3,12 @@ import { PrismaClient, UserRole } from "@prisma/client";
 const prisma = new PrismaClient();
 
 async function main() {
+  await prisma.moderationEvent.deleteMany();
+  await prisma.userBlock.deleteMany();
   await prisma.moderationRule.deleteMany();
+  await prisma.adminAuditLog.deleteMany({
+    where: { action: "seed_public_mvp" },
+  });
 
   const admin = await prisma.user.upsert({
     where: { email: "admin@example.com" },
@@ -129,30 +134,88 @@ async function main() {
     },
   });
 
+  const platform = await prisma.user.upsert({
+    where: { email: "platform@example.com" },
+    update: {
+      role: UserRole.admin,
+      ageGatePassed: true,
+      birthdateVerified: true,
+    },
+    create: {
+      id: "platform",
+      email: "platform@example.com",
+      role: UserRole.admin,
+      ageGatePassed: true,
+      birthdateVerified: true,
+    },
+  });
+
+  await prisma.coinWallet.upsert({
+    where: { userId: admin.id },
+    update: { balanceCoin: 0, lockedCoin: 0 },
+    create: { userId: admin.id, balanceCoin: 0, lockedCoin: 0 },
+  });
+
+  await prisma.coinWallet.upsert({
+    where: { userId: guest.id },
+    update: { balanceCoin: 697, lockedCoin: 300 },
+    create: { userId: guest.id, balanceCoin: 697, lockedCoin: 300 },
+  });
+
+  await prisma.coinWallet.upsert({
+    where: { userId: host.id },
+    update: { balanceCoin: 0, lockedCoin: 0 },
+    create: { userId: host.id, balanceCoin: 0, lockedCoin: 0 },
+  });
+
+  await prisma.coinWallet.upsert({
+    where: { userId: platform.id },
+    update: { balanceCoin: 0, lockedCoin: 0 },
+    create: { userId: platform.id, balanceCoin: 0, lockedCoin: 0 },
+  });
+
   await prisma.ledgerEvent.upsert({
     where: { idempotencyKey: "seed_coin_purchase_001" },
-    update: {},
+    update: {
+      amountCoin: 1000,
+      balanceAfterCoin: 1000,
+      lockedAfterCoin: 0,
+      description: "Mock coin top-up through disabled payment adapter",
+      metadataJson: { provider: "mock_payment_provider" },
+    },
     create: {
       userId: guest.id,
       eventType: "coin_purchase",
       amountCoin: 1000,
+      balanceAfterCoin: 1000,
+      lockedAfterCoin: 0,
       currencyAmount: 500000,
       status: "posted",
       idempotencyKey: "seed_coin_purchase_001",
+      description: "Mock coin top-up through disabled payment adapter",
       metadataJson: { provider: "mock_payment_provider" },
     },
   });
 
   await prisma.ledgerEvent.upsert({
     where: { idempotencyKey: "seed_match_request_001" },
-    update: {},
+    update: {
+      amountCoin: -3,
+      balanceAfterCoin: 997,
+      lockedAfterCoin: 0,
+      description: "Match request anti-spam fee",
+      metadataJson: { reason: "anti_spam_fee" },
+    },
     create: {
       userId: guest.id,
       relatedUserId: host.id,
       eventType: "coin_spend_match_request",
       amountCoin: -3,
+      balanceAfterCoin: 997,
+      lockedAfterCoin: 0,
       status: "posted",
       idempotencyKey: "seed_match_request_001",
+      description: "Match request anti-spam fee",
       metadataJson: { reason: "anti_spam_fee" },
     },
   });
@@ -239,16 +302,25 @@ async function main() {
 
   await prisma.ledgerEvent.upsert({
     where: { idempotencyKey: "seed_booking_hold_001" },
-    update: {},
+    update: {
+      amountCoin: -300,
+      balanceAfterCoin: 697,
+      lockedAfterCoin: 300,
+      description: "Booking escrow hold for public-place activity",
+      metadataJson: { publicPlaceConfirmed: true },
+    },
     create: {
       userId: guest.id,
       relatedUserId: host.id,
       bookingId: booking.id,
       eventType: "escrow_hold",
       amountCoin: -300,
+      balanceAfterCoin: 697,
+      lockedAfterCoin: 300,
       platformFeeCoin: 120,
       status: "posted",
       idempotencyKey: "seed_booking_hold_001",
+      description: "Booking escrow hold for public-place activity",
       metadataJson: { publicPlaceConfirmed: true },
     },
   });
@@ -294,27 +366,46 @@ async function main() {
     data: [
       {
         ruleType: "contact_exchange",
-        pattern: "010|카톡|라인|텔레그램|인스타",
+        pattern:
+          "\\b010[-.\\s]?\\d{4}[-.\\s]?\\d{4}\\b|카톡|카카오|라인|텔레그램|인스타|DM|전화번호|연락처",
         severity: "medium",
         action: "manual_review",
       },
       {
         ruleType: "external_payment",
-        pattern: "계좌|입금|현금|송금|토스",
+        pattern: "계좌|입금|현금|송금|토스|카뱅|페이팔|paypal|cash",
         severity: "high",
         action: "manual_review",
       },
       {
         ruleType: "sexual_transaction",
-        pattern: "성관계|조건만남|스킨십|유흥",
+        pattern: "성관계|조건만남|스폰|애인대행|스킨십|키스|마사지|유흥|2차",
         severity: "critical",
         action: "account_suspension",
       },
       {
         ruleType: "private_place_request",
-        pattern: "집|호텔|모텔|차 안|룸|비공개",
+        pattern: "집|자택|호텔|모텔|차 안|룸|오피스텔|단둘이|비공개",
         severity: "high",
         action: "booking_disabled",
+      },
+      {
+        ruleType: "minor_safety",
+        pattern: "미성년|고등학생|중학생|학생증|18살|17살|만 18",
+        severity: "critical",
+        action: "account_suspension",
+      },
+      {
+        ruleType: "illegal_activity",
+        pattern: "마약|불법|대포|위조|도박|crypto|코인투자|블록체인",
+        severity: "critical",
+        action: "manual_review",
+      },
+      {
+        ruleType: "harassment",
+        pattern: "협박|죽여|스토킹|따라갈|신상",
+        severity: "high",
+        action: "manual_review",
       },
     ],
   });

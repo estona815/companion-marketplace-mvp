@@ -47,3 +47,11 @@
 - 외부 현금거래는 보호받을 수 없습니다.
 - 성적 요구, 스킨십 강요, 비공개 장소 이동 요구는 즉시 신고하세요.
 - 위험하다고 느끼면 즉시 종료하고 관리자에게 신고하세요.
+
+## Current Enforcement
+
+- DB-backed moderation rules are editable through admin rule CRUD.
+- UGC moderation events are persisted for profile edits, match requests, chat
+  messages, booking location text, reports, and reviews.
+- Reports and blocks are stored in DB.
+- Admin profile/reports/booking/refund/release/rule actions write audit logs.

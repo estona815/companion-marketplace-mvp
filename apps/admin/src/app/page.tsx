@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   BadgeCheck,
   BookOpenCheck,
@@ -20,32 +21,77 @@ import {
   safetyBoundary,
 } from "@companion/shared";
 
-const metrics = [
-  { label: "가입자", value: `${mockAdminDashboard.users}`, icon: Users },
-  {
-    label: "프로필 승인 대기",
-    value: `${mockAdminDashboard.profileReviews}`,
-    icon: BadgeCheck,
-  },
-  {
-    label: "예약",
-    value: `${mockAdminDashboard.bookings}`,
-    icon: BookOpenCheck,
-  },
-  { label: "신고", value: `${mockAdminDashboard.reports}`, icon: Flag },
-  {
-    label: "정산 대기",
-    value: `${mockAdminDashboard.payoutPendingCoin}코인`,
-    icon: CircleDollarSign,
-  },
-  {
-    label: "moderation rules",
-    value: `${mockAdminDashboard.moderationRules}`,
-    icon: ShieldCheck,
-  },
+export const dynamic = "force-dynamic";
+
+type ApiList<T> = { data: T[] };
+type Dashboard = typeof mockAdminDashboard & {
+  productionProvidersEnabled?: boolean;
+  safetyBoundary?: string;
+};
+type ProfileReview = {
+  id: string;
+  profileId?: string;
+  nickname: string;
+  role?: string;
+  reviewStatus?: string;
+  status?: string;
+  uploadedPhotos?: number;
+  photos?: number;
+};
+type ReportRow = {
+  id: string;
+  category: string;
+  targetType: string;
+  content: string;
+  status: string;
+};
+type BookingRow = {
+  id: string;
+  hostNickname: string;
+  locationLabel: string;
+  totalCoin: number;
+  status: string;
+};
+type LedgerRow = {
+  id: string;
+  eventType: string;
+  description: string;
+  amountCoin: number;
+};
+type RuleRow = {
+  id: string;
+  category?: string;
+  ruleType?: string;
+  label?: string;
+  severity: string;
+  action: string;
+};
+type AuditRow = {
+  id: string;
+  action: string;
+  targetType?: string;
+  targetId?: string;
+  summary?: string;
+  createdAt: string;
+};
+type PayoutRow = {
+  id: string;
+  amountCoin: number;
+  provider: string;
+  status: string;
+};
+
+const navItems = [
+  "dashboard",
+  "profiles",
+  "reports",
+  "bookings",
+  "ledger",
+  "payouts",
+  "rules",
 ];
 
-const profileReviews = [
+const fallbackProfileReviews: ProfileReview[] = [
   {
     id: "profile_guest_001",
     nickname: "보현왕자",
@@ -62,17 +108,107 @@ const profileReviews = [
   })),
 ];
 
-const navItems = [
-  "dashboard",
-  "profiles",
-  "reports",
-  "bookings",
-  "ledger",
-  "payouts",
-  "rules",
-];
+async function fetchJson<T>(path: string, fallback: T): Promise<T> {
+  const apiBaseUrl =
+    process.env.NEXT_PUBLIC_API_BASE_URL ??
+    process.env.API_BASE_URL ??
+    "http://localhost:4000";
 
-export default function AdminHome() {
+  try {
+    const response = await fetch(`${apiBaseUrl}${path}`, {
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      return fallback;
+    }
+    return (await response.json()) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+async function getAdminSnapshot() {
+  const [
+    dashboard,
+    profiles,
+    reports,
+    bookings,
+    ledger,
+    payouts,
+    rules,
+    auditLogs,
+  ] = await Promise.all([
+    fetchJson<Dashboard>("/admin/dashboard", mockAdminDashboard),
+    fetchJson<ApiList<ProfileReview>>("/admin/profile-reviews", {
+      data: fallbackProfileReviews,
+    }),
+    fetchJson<ApiList<ReportRow>>("/admin/reports", { data: mockReports }),
+    fetchJson<ApiList<BookingRow>>("/admin/bookings", { data: mockBookings }),
+    fetchJson<ApiList<LedgerRow>>("/admin/ledger", { data: mockLedgerEvents }),
+    fetchJson<ApiList<PayoutRow>>("/admin/payouts", {
+      data: [
+        {
+          id: "payout_001",
+          amountCoin: mockAdminDashboard.payoutPendingCoin,
+          provider: "mock_payout_provider",
+          status: "pending_review",
+        },
+      ],
+    }),
+    fetchJson<ApiList<RuleRow>>("/admin/moderation-rules", {
+      data: moderationRules,
+    }),
+    fetchJson<ApiList<AuditRow>>("/admin/audit-logs", {
+      data: mockAdminAuditLogs,
+    }),
+  ]);
+
+  return {
+    dashboard,
+    profileReviews: profiles.data,
+    reports: reports.data,
+    bookings: bookings.data,
+    ledger: ledger.data,
+    payouts: payouts.data,
+    rules: rules.data,
+    auditLogs: auditLogs.data,
+  };
+}
+
+export default async function AdminHome() {
+  const snapshot = await getAdminSnapshot();
+  const pendingPayoutCoin = snapshot.payouts.reduce(
+    (sum, payout) =>
+      ["requested", "pending_review", "blocked"].includes(payout.status)
+        ? sum + payout.amountCoin
+        : sum,
+    0,
+  );
+  const metrics = [
+    { label: "가입자", value: `${snapshot.dashboard.users}`, icon: Users },
+    {
+      label: "프로필 승인 대기",
+      value: `${snapshot.dashboard.profileReviews}`,
+      icon: BadgeCheck,
+    },
+    {
+      label: "예약",
+      value: `${snapshot.dashboard.bookings}`,
+      icon: BookOpenCheck,
+    },
+    { label: "신고", value: `${snapshot.dashboard.reports}`, icon: Flag },
+    {
+      label: "정산 대기",
+      value: `${pendingPayoutCoin || snapshot.dashboard.payoutPendingCoin}코인`,
+      icon: CircleDollarSign,
+    },
+    {
+      label: "moderation rules",
+      value: `${snapshot.dashboard.moderationRules}`,
+      icon: ShieldCheck,
+    },
+  ];
+
   return (
     <main className="shell">
       <aside className="sidebar">
@@ -123,7 +259,7 @@ export default function AdminHome() {
           <ShieldCheck size={22} />
           <div>
             <strong>안전 경계</strong>
-            <p>{safetyBoundary.blocked}</p>
+            <p>{snapshot.dashboard.safetyBoundary ?? safetyBoundary.blocked}</p>
           </div>
         </section>
 
@@ -136,12 +272,14 @@ export default function AdminHome() {
                 <span>사진</span>
                 <span>상태</span>
               </div>
-              {profileReviews.map((item) => (
+              {snapshot.profileReviews.map((item) => (
                 <div className="table-row" key={item.id}>
                   <strong>{item.nickname}</strong>
-                  <span>{item.role}</span>
-                  <span>{item.photos}</span>
-                  <StatusPill status={item.status} />
+                  <span>{item.role ?? "profile"}</span>
+                  <span>{item.uploadedPhotos ?? item.photos ?? 0}</span>
+                  <StatusPill
+                    status={item.reviewStatus ?? item.status ?? "unknown"}
+                  />
                 </div>
               ))}
             </div>
@@ -149,7 +287,7 @@ export default function AdminHome() {
 
           <Panel title="신고 큐" eyebrow="Reports" id="reports">
             <div className="stack">
-              {mockReports.map((report) => (
+              {snapshot.reports.map((report) => (
                 <article className="queue-row" key={report.id}>
                   <div>
                     <strong>{report.category}</strong>
@@ -167,7 +305,7 @@ export default function AdminHome() {
         <section className="grid">
           <Panel title="예약/에스크로" eyebrow="Bookings" id="bookings">
             <div className="stack">
-              {mockBookings.map((booking) => (
+              {snapshot.bookings.map((booking) => (
                 <article className="booking-row" key={booking.id}>
                   <div>
                     <strong>{booking.hostNickname}</strong>
@@ -183,15 +321,18 @@ export default function AdminHome() {
           </Panel>
 
           <Panel title="정산" eyebrow="Payouts" id="payouts">
-            <div className="payout">
-              <Landmark size={22} />
-              <div>
-                <strong>
-                  {mockAdminDashboard.payoutPendingCoin}코인 검토 대기
-                </strong>
-                <p>mock_payout_provider · production payout disabled</p>
+            {snapshot.payouts.slice(0, 2).map((payout) => (
+              <div className="payout" key={payout.id}>
+                <Landmark size={22} />
+                <div>
+                  <strong>{payout.amountCoin}코인 검토 대기</strong>
+                  <p>
+                    {payout.provider} · {payout.status} · production payout
+                    disabled
+                  </p>
+                </div>
               </div>
-            </div>
+            ))}
             <div className="payout">
               <CircleDollarSign size={22} />
               <div>
@@ -206,7 +347,7 @@ export default function AdminHome() {
 
         <Panel title="원장" eyebrow="Ledger" id="ledger" wide>
           <div className="ledger">
-            {mockLedgerEvents.map((event) => (
+            {snapshot.ledger.map((event) => (
               <div className="ledger-row" key={event.id}>
                 <ScrollText size={17} />
                 <strong>{event.eventType}</strong>
@@ -222,11 +363,11 @@ export default function AdminHome() {
 
         <Panel title="Moderation rules" eyebrow="Policy" id="rules" wide>
           <div className="rules">
-            {moderationRules.map((rule) => (
+            {snapshot.rules.map((rule) => (
               <article className="rule" key={rule.id}>
                 <div>
-                  <strong>{rule.category}</strong>
-                  <p>{rule.label}</p>
+                  <strong>{rule.category ?? rule.ruleType}</strong>
+                  <p>{rule.label ?? rule.ruleType}</p>
                 </div>
                 <div className="rule-meta">
                   <StatusPill status={rule.severity} />
@@ -239,11 +380,14 @@ export default function AdminHome() {
 
         <Panel title="감사 로그" eyebrow="Audit logs" id="audit" wide>
           <div className="audit">
-            {mockAdminAuditLogs.map((log) => (
+            {snapshot.auditLogs.map((log) => (
               <div className="audit-row" key={log.id}>
                 <ListChecks size={17} />
                 <strong>{log.action}</strong>
-                <span>{log.summary}</span>
+                <span>
+                  {log.summary ??
+                    `${log.targetType ?? "target"}:${log.targetId ?? ""}`}
+                </span>
                 <time>{log.createdAt.slice(0, 10)}</time>
               </div>
             ))}
@@ -265,7 +409,7 @@ function Panel({
   eyebrow: string;
   id: string;
   wide?: boolean;
-  children: any;
+  children: ReactNode;
 }) {
   return (
     <section className={wide ? "panel panel-wide" : "panel"} id={id}>

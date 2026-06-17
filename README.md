@@ -49,6 +49,12 @@ Implemented in this branch:
 - Prisma schema and seed data for the same mock flow.
 - PWA shell metadata for Expo web and Next admin: manifests, app icons, and
   pass-through service workers that avoid persistent app-code caching.
+- DB-backed API services for profiles, matching, chat, bookings, wallet,
+  reports, reviews, moderation rules, ledger, payouts, and admin audit logs.
+- Transactional wallet/ledger/booking state changes with idempotency-key replay
+  protection for money-moving endpoints.
+- Admin and mobile app API-adapter structure with mock fallback when local API
+  or DB is unavailable.
 
 Production integrations are intentionally disabled. Payment, payout, adult
 verification, phone, call, and storage behavior is represented by mock providers
@@ -75,6 +81,9 @@ pnpm build:mobile:web
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm qa:api-smoke
+pnpm qa:moderation
+pnpm qa:ledger
 pnpm db:generate
 pnpm db:migrate
 pnpm db:seed
@@ -116,6 +125,10 @@ pnpm dev:mobile
 - [API Spec](docs/API_SPEC.md)
 - [Database Schema](docs/DATABASE_SCHEMA.md)
 - [QA Checklist](docs/QA_CHECKLIST.md)
+- [Launch Readiness](docs/LAUNCH_READINESS.md)
+- [Provider Adapters](docs/PROVIDER_ADAPTERS.md)
+- [Safety Policy](docs/SAFETY_POLICY.md)
+- [Legal Review Required](docs/LEGAL_REVIEW_REQUIRED.md)
 - [GitHub Workflow](docs/GITHUB_WORKFLOW.md)
 - [Company Handoff](docs/COMPANY_HANDOFF.md)
 
