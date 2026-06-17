@@ -4,23 +4,50 @@ Generated: 2026-06-17
 
 ## Automated Checks
 
+- `pnpm install`: pass
 - `pnpm format:check`: pass
 - `pnpm lint`: pass
 - `pnpm typecheck`: pass
 - `pnpm test`: pass
+- `pnpm db:generate`: pass
+- `pnpm --filter @companion/database test`: pass
 - `pnpm --filter @companion/admin build`: pass
 - `pnpm build:mobile:web`: pass
-- `pnpm --filter @companion/mobile exec expo start --web --port 8081 --clear`:
-  pass
+
+Build note:
+
+- `pnpm --filter @companion/admin build` passed with a local Next SWC native
+  module code-signing warning. Next fell back and completed successfully.
+
+DB note:
+
+- `docker` is not installed in this environment.
+- `pnpm db:migrate` failed with `P1001` because PostgreSQL was unavailable at
+  `localhost:5432`.
+- `pnpm db:seed` now uses Prisma binary engine and fails with the same DB
+  unavailability (`P1001`).
+- `pnpm qa:api-smoke`, `pnpm qa:moderation`, and `pnpm qa:ledger` require a
+  running migrated/seeded DB and API server.
+- `pnpm qa:api-smoke` was attempted without `pnpm dev:api` and failed with
+  `ECONNREFUSED :4000`, as expected in this environment.
 
 ## API Smoke
 
-- `GET /health`: pass
-- `GET /profiles/discover`: pass
-- `POST /moderation/check`: pass, blocked contact/payment phrase
-- `POST /match-requests`: pass, writes mock match request ledger event
-- `POST /bookings/:id/pay`: pass, writes mock escrow hold event
-- `GET /admin/dashboard`: pass
+Not rerun end-to-end in this environment because PostgreSQL is unavailable.
+Added scripts:
+
+- `pnpm qa:api-smoke`
+- `pnpm qa:moderation`
+- `pnpm qa:ledger`
+
+Expected after DB startup:
+
+- `GET /health`
+- `GET /profiles/discover`
+- `POST /moderation/check`
+- `GET /admin/ledger/reconciliation`
+- Booking create -> host confirm -> guest pay -> mutual check-in -> completion
+  transaction flow
 
 ## Playwright UI
 
@@ -33,13 +60,12 @@ Viewports checked:
 
 Results:
 
-- Admin: no console errors, no request failures, no unlabeled button-like
-  controls.
-- Mobile: no console errors, no request failures, no unlabeled button-like
-  controls.
-- Mobile flow reached review submitted state:
-  Trust Swipe -> detail -> match request -> chat moderation -> booking ->
-  Guest check-in -> Host check-in -> completion -> review.
+- Admin: no console errors, no request failures, no horizontal overflow at
+  390, 430, 768, and 1440 widths.
+- Mobile web export: no console errors, no request failures, no horizontal
+  overflow at 390, 430, 768, and 1440 widths.
+- Mobile displayed the new `Mock adapter` status and preserves the Trust Swipe
+  mock flow when API base URL is not set.
 
 ## Lighthouse
 
@@ -68,11 +94,8 @@ Playwright PWA verification on 2026-06-17:
   `navigator.serviceWorker.controller` was active, and there were no console
   errors or request failures.
 
-## Local Artifact Paths
+## Local Artifact Policy
 
-Temporary artifacts before Drive upload:
-
-- `output/playwright/playwright-qa-report.json`
-- `output/playwright/*.png`
-- `output/lighthouse/admin-lighthouse.json`
-- `output/lighthouse/mobile-lighthouse.json`
+Generated `.next`, `dist`, and Playwright session artifacts are local-only and
+must not be committed. QA summaries should be uploaded to the Drive handoff
+folder when Drive access is available.

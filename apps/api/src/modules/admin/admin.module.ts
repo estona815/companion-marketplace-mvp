@@ -1,135 +1,64 @@
 import {
-  BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   Module,
   Param,
+  Patch,
   Post,
 } from "@nestjs/common";
-import {
-  createMockLedgerEvent,
-  mockAdminAuditLogs,
-  mockAdminDashboard,
-  mockBookings,
-  mockHosts,
-  mockLedgerEvents,
-  mockReports,
-  moderationRules,
-} from "@companion/shared";
-
-function requireIdempotencyKey(idempotencyKey?: string) {
-  if (!idempotencyKey) {
-    throw new BadRequestException("Idempotency-Key header is required.");
-  }
-  return idempotencyKey;
-}
+import { requireIdempotencyKey } from "../../common/request";
+import { MarketplaceService } from "../marketplace/marketplace.service";
+import { ModerationService } from "../moderation/moderation.service";
+import { ModerationModule } from "../moderation/moderation.module";
 
 @Controller("admin")
 class AdminController {
+  constructor(
+    private readonly marketplace: MarketplaceService,
+    private readonly moderation: ModerationService,
+  ) {}
+
   @Get("dashboard")
   dashboard() {
-    return {
-      ...mockAdminDashboard,
-      safetyBoundary: "adult-only non-sexual public-place marketplace",
-      productionProvidersEnabled: false,
-    };
+    return this.marketplace.adminDashboard();
   }
 
   @Get("users")
   users() {
-    return {
-      data: [
-        {
-          id: "user_guest_001",
-          role: "guest",
-          status: "active",
-          ageGatePassed: true,
-          riskScore: 8,
-        },
-        {
-          id: "user_host_001",
-          role: "host",
-          status: "active",
-          ageGatePassed: true,
-          riskScore: 5,
-        },
-      ],
-    };
+    return this.marketplace.adminUsers();
   }
 
   @Get("profile-reviews")
   profileReviews() {
-    return {
-      data: [
-        {
-          id: "profile_review_guest_001",
-          profileId: "profile_guest_001",
-          nickname: "보현왕자",
-          reviewStatus: "pending_review",
-          uploadedPhotos: 3,
-        },
-        ...mockHosts.map((host) => ({
-          id: `profile_review_${host.id}`,
-          profileId: host.id,
-          nickname: host.nickname,
-          reviewStatus: host.reviewStatus,
-          uploadedPhotos: 3,
-        })),
-      ],
-    };
+    return this.marketplace.adminProfileReviews();
   }
 
   @Post("profile-reviews/:id/approve")
   approveProfile(@Param("id") id: string) {
-    return {
-      id,
-      reviewStatus: "approved",
-      auditLog: {
-        id: "audit_profile_approve_mock",
-        action: "profile_review_approved",
-        targetId: id,
-      },
-    };
+    return this.marketplace.approveProfile(id);
   }
 
   @Post("profile-reviews/:id/reject")
   rejectProfile(@Param("id") id: string, @Body() body: { reason?: string }) {
-    return {
-      id,
-      reviewStatus: "rejected",
-      reason: body.reason ?? "policy_review_failed",
-      auditLog: {
-        id: "audit_profile_reject_mock",
-        action: "profile_review_rejected",
-        targetId: id,
-      },
-    };
+    return this.marketplace.rejectProfile(id, body);
   }
 
   @Get("reports")
   reports() {
-    return { data: mockReports };
+    return this.marketplace.reports();
   }
 
   @Post("reports/:id/resolve")
   resolveReport(@Param("id") id: string, @Body() body: { note?: string }) {
-    return {
-      id,
-      status: "resolved",
-      adminNote: body.note ?? "resolved in mock admin",
-      auditLog: {
-        id: "audit_report_resolve_mock",
-        action: "report_resolved",
-        targetId: id,
-      },
-    };
+    return this.marketplace.resolveReport(id, body);
   }
 
   @Get("bookings")
   bookings() {
-    return { data: mockBookings };
+    return this.marketplace.adminBookings();
   }
 
   @Post("bookings/:id/refund")
@@ -137,22 +66,10 @@ class AdminController {
     @Param("id") id: string,
     @Headers("idempotency-key") idempotencyKey: string | undefined,
   ) {
-    const key = requireIdempotencyKey(idempotencyKey);
-    return {
+    return this.marketplace.refundBooking(
       id,
-      status: "refunded",
-      ledgerEvent: createMockLedgerEvent({
-        eventType: "refund_approved",
-        amountCoin: mockBookings[0].totalCoin,
-        idempotencyKey: key,
-        description: "Admin approved mock refund",
-      }),
-      auditLog: {
-        id: "audit_booking_refund_mock",
-        action: "booking_refunded",
-        targetId: id,
-      },
-    };
+      requireIdempotencyKey(idempotencyKey),
+    );
   }
 
   @Post("bookings/:id/release-escrow")
@@ -160,61 +77,77 @@ class AdminController {
     @Param("id") id: string,
     @Headers("idempotency-key") idempotencyKey: string | undefined,
   ) {
-    const key = requireIdempotencyKey(idempotencyKey);
-    return {
+    return this.marketplace.releaseEscrowAdmin(
       id,
-      status: "completed",
-      ledgerEvent: createMockLedgerEvent({
-        eventType: "escrow_release",
-        amountCoin: mockBookings[0].hostPayoutCoin,
-        idempotencyKey: key,
-        description: "Admin released mock escrow to Host",
-        userId: "user_host_001",
-      }),
-      auditLog: {
-        id: "audit_release_escrow_mock",
-        action: "booking_escrow_released",
-        targetId: id,
-      },
-    };
+      requireIdempotencyKey(idempotencyKey),
+    );
   }
 
   @Get("ledger")
   ledger() {
-    return { data: mockLedgerEvents, appendOnly: true };
+    return this.marketplace.adminLedger();
+  }
+
+  @Get("ledger/reconciliation")
+  ledgerReconciliation() {
+    return this.marketplace.ledgerReconciliation();
   }
 
   @Get("payouts")
   payouts() {
-    return {
-      data: [
-        {
-          id: "payout_001",
-          hostId: "user_host_001",
-          amountCoin: 1840,
-          provider: "mock_payout_provider",
-          status: "pending_review",
-          productionPayoutEnabled: false,
-        },
-      ],
-    };
+    return this.marketplace.adminPayouts();
   }
 
   @Get("moderation-rules")
-  moderationRules() {
+  async moderationRules() {
     return {
-      data: moderationRules,
+      data: await this.moderation.getRules(),
       productionAiProviderEnabled: false,
     };
   }
 
+  @Post("moderation-rules")
+  createModerationRule(
+    @Body()
+    body: {
+      ruleType?: string;
+      pattern?: string;
+      severity?: string;
+      action?: string;
+      active?: boolean;
+    },
+  ) {
+    return this.marketplace.createModerationRule(body);
+  }
+
+  @Patch("moderation-rules/:id")
+  updateModerationRule(
+    @Param("id") id: string,
+    @Body()
+    body: {
+      ruleType?: string;
+      pattern?: string;
+      severity?: string;
+      action?: string;
+      active?: boolean;
+    },
+  ) {
+    return this.marketplace.updateModerationRule(id, body);
+  }
+
+  @Delete("moderation-rules/:id")
+  disableModerationRule(@Param("id") id: string) {
+    return this.marketplace.disableModerationRule(id);
+  }
+
   @Get("audit-logs")
   auditLogs() {
-    return { data: mockAdminAuditLogs };
+    return this.marketplace.adminAuditLogs();
   }
 }
 
 @Module({
+  imports: [ModerationModule],
   controllers: [AdminController],
 })
 export class AdminModule {}

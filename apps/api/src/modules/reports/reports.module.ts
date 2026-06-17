@@ -1,27 +1,43 @@
 import { Body, Controller, Get, Module, Post } from "@nestjs/common";
-import { mockReports } from "@companion/shared";
+import { MarketplaceService } from "../marketplace/marketplace.service";
 
 @Controller("reports")
 class ReportsController {
+  constructor(private readonly marketplace: MarketplaceService) {}
+
   @Get()
   list() {
-    return {
-      data: mockReports
-    };
+    return this.marketplace.reports();
   }
 
   @Post()
-  create(@Body() body: { targetType: string; category: string }) {
-    return {
-      id: "report_mock",
-      status: "open",
+  async create(
+    @Body()
+    body: {
+      targetType: string;
+      targetId?: string;
+      targetUserId?: string;
+      category: string;
+      content?: string;
+    },
+  ) {
+    const report = await this.marketplace.createReport({
       targetType: body.targetType,
-      category: body.category
+      targetId: body.targetId ?? "manual_report",
+      targetUserId: body.targetUserId,
+      category: body.category,
+      content: body.content,
+    });
+    return {
+      id: report.id,
+      status: report.status,
+      targetType: report.targetType,
+      category: report.category,
     };
   }
 }
 
 @Module({
-  controllers: [ReportsController]
+  controllers: [ReportsController],
 })
 export class ReportsModule {}

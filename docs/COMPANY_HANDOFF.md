@@ -56,6 +56,13 @@ Expected local entry points:
 - Database: Prisma schema plus seed data for Guest, Host, Admin, wallet, ledger,
   match request, chat room, booking, report, review, payout, moderation rules,
   and audit log.
+- API persistence: controllers now use Prisma-backed services for the core
+  mock flow. Money-moving endpoints require `Idempotency-Key` and use DB
+  transactions for wallet, ledger, booking, refund, release, payout-pending, and
+  audit-log changes.
+- Admin/mobile: admin reads DB-backed `/admin/*` endpoints with mock fallback;
+  mobile uses `EXPO_PUBLIC_API_BASE_URL` when set and falls back to the mock
+  adapter.
 - PWA: Expo web and Next admin include manifests, SVG/PNG app icons, and
   minimal pass-through service workers. The service workers claim clients for
   installability checks but do not precache marketplace code.
@@ -81,14 +88,19 @@ pnpm format:check
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm qa:api-smoke
+pnpm qa:moderation
+pnpm qa:ledger
 pnpm --filter @companion/admin build
 pnpm build:mobile:web
 ```
 
-Also verify API health and the admin/mobile UI with Playwright at 390px, 430px,
-768px, and desktop widths before release. For PWA QA, confirm `/manifest.json`
-on Expo web, `/manifest.webmanifest` on admin, and active service worker
-registration on both local origins.
+Run the `qa:*` scripts after `docker compose up -d`, `pnpm db:migrate`,
+`pnpm db:seed`, and `pnpm dev:api`. Also verify API health and the
+admin/mobile UI with Playwright at 390px, 430px, 768px, and desktop widths
+before release. For PWA QA, confirm `/manifest.json` on Expo web,
+`/manifest.webmanifest` on admin, and active service worker registration on
+both local origins.
 
 ## Google Drive Handoff
 

@@ -1,57 +1,28 @@
 import { Body, Controller, Module, Post } from "@nestjs/common";
-import {
-  mockGuestProfile,
-  onboardingSteps,
-  safetyBoundary,
-} from "@companion/shared";
+import { MarketplaceService } from "../marketplace/marketplace.service";
 
 @Controller("auth")
 class AuthController {
+  constructor(private readonly marketplace: MarketplaceService) {}
+
   @Post("signup")
   signup(@Body() body: { email?: string; role?: string }) {
-    return {
-      user: {
-        id: "user_guest_001",
-        email: body.email ?? "guest@example.com",
-        role: body.role ?? "guest",
-        accountStatus: "active",
-        ageGatePassed: false,
-      },
-      provider: "mock_email_auth",
-      tokenPreview: "mock-only-no-production-auth",
-    };
+    return this.marketplace.signup(body);
   }
 
   @Post("age-gate")
   ageGate(@Body() body: { birthdate?: string }) {
-    return {
-      provider: "mock-age-verification",
-      ageGatePassed: true,
-      birthdate: body.birthdate ?? null,
-      minimumAge: 19,
-      restrictedUntilPassed: true,
-    };
+    return this.marketplace.ageGate(body);
   }
 
   @Post("login")
   login() {
-    return {
-      user: mockGuestProfile,
-      accessToken: "mock-access-token",
-      refreshToken: "mock-refresh-token",
-      onboardingSteps,
-      safetyBoundary,
-    };
+    return this.marketplace.login();
   }
 
   @Post("verify-phone")
   verifyPhone(@Body() body: { phone?: string }) {
-    return {
-      provider: "mock-phone-verification",
-      phone: body.phone ? "masked_mock_phone" : null,
-      verified: true,
-      productionProviderEnabled: false,
-    };
+    return this.marketplace.verifyPhone(body);
   }
 
   @Post("refresh")

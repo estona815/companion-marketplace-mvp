@@ -34,3 +34,17 @@ Production integrations must stay behind interfaces:
 - `ObjectStorageProvider`
 
 Public MVP uses mock providers only.
+
+## Current Persistence Layer
+
+- `apps/api/src/common/prisma.service.ts` owns Prisma client lifecycle.
+- `apps/api/src/modules/marketplace/marketplace.service.ts` owns DB-backed
+  marketplace commands and queries.
+- Money-moving commands use Prisma transactions and unique ledger
+  `idempotencyKey` checks.
+- `apps/api/src/modules/moderation/moderation.service.ts` reads DB rules and
+  persists moderation events.
+- `apps/admin` reads `/admin/*` API endpoints with mock fallback for local
+  build/dev when the API is offline.
+- `apps/mobile/src/api/companionApi.ts` reads DB-backed API data when
+  `EXPO_PUBLIC_API_BASE_URL` is set and otherwise uses mock data.

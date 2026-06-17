@@ -8,79 +8,45 @@ import {
   Patch,
   Post,
 } from "@nestjs/common";
-import {
-  mockGuestProfile,
-  mockHosts,
-  onboardingSteps,
-  safetyBoundary,
-} from "@companion/shared";
+import { MarketplaceService } from "../marketplace/marketplace.service";
 
 @Controller("profiles")
 class ProfilesController {
+  constructor(private readonly marketplace: MarketplaceService) {}
+
   @Get("discover")
   discover() {
-    return {
-      data: mockHosts,
-      policy: "approved_hosts_only",
-      safetyBoundary: safetyBoundary.blocked,
-    };
+    return this.marketplace.discoverProfiles();
   }
 
   @Get("me")
   me() {
-    return {
-      ...mockGuestProfile,
-      onboardingSteps,
-    };
+    return this.marketplace.getProfileMe();
   }
 
   @Patch("me")
   updateMe(@Body() body: { nickname?: string; bio?: string; role?: string }) {
-    return {
-      ...mockGuestProfile,
-      ...body,
-      reviewStatus: "pending_review",
-      moderationStatus: "pending_review",
-    };
+    return this.marketplace.updateProfileMe(body);
   }
 
   @Post("photos")
   uploadPhoto(@Body() body: { imageUrl?: string; faceVisibility?: string }) {
-    return {
-      id: "photo_mock_pending",
-      imageUrl: body.imageUrl ?? "mock-upload://profile-photo",
-      faceVisibility: body.faceVisibility ?? "private",
-      reviewStatus: "pending_review",
-      provider: "mock-object-storage",
-    };
+    return this.marketplace.uploadProfilePhoto(body);
   }
 
   @Delete("photos/:id")
   deletePhoto(@Param("id") id: string) {
-    return {
-      id,
-      deleted: true,
-      reviewStatus: "deleted_by_user",
-    };
+    return this.marketplace.deleteProfilePhoto(id);
   }
 
   @Post("submit-review")
   submitReview() {
-    return {
-      profileId: mockGuestProfile.id,
-      reviewStatus: "pending_review",
-      requiredPhotos: 3,
-      uploadedPhotos: mockGuestProfile.uploadedPhotos,
-    };
+    return this.marketplace.submitProfileReview();
   }
 
   @Post(":id/block")
   blockProfile(@Param("id") id: string) {
-    return {
-      profileId: id,
-      blocked: true,
-      chatDisabled: true,
-    };
+    return this.marketplace.blockProfile(id);
   }
 
   @Post(":id/report")
@@ -88,23 +54,12 @@ class ProfilesController {
     @Param("id") id: string,
     @Body() body: { category?: string; content?: string },
   ) {
-    return {
-      id: "report_profile_mock",
-      targetType: "profile",
-      targetId: id,
-      category: body.category ?? "harassment",
-      status: "open",
-      content: body.content ?? "",
-    };
+    return this.marketplace.reportProfile(id, body);
   }
 
   @Get(":id")
   getById(@Param("id") id: string) {
-    const host = mockHosts.find((item) => item.id === id || item.userId === id);
-    return {
-      data: host ?? mockHosts[0],
-      policy: "approved_profile_detail_only",
-    };
+    return this.marketplace.getProfileById(id);
   }
 }
 

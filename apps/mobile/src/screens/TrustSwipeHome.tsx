@@ -10,6 +10,11 @@ import {
   moderateContent,
   onboardingSteps,
   safetyBoundary,
+  type BookingMock,
+  type ChatRoomMock,
+  type HostCard,
+  type LedgerEventMock,
+  type WalletSnapshot,
 } from "@companion/shared";
 import {
   BadgeCheck,
@@ -28,7 +33,13 @@ import {
   Wallet,
   X,
 } from "lucide-react-native";
-import { useMemo, useState, type ComponentType, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import {
   ImageBackground,
   Pressable,
@@ -38,6 +49,11 @@ import {
   TextInput,
   View,
 } from "react-native";
+import {
+  fallbackSnapshot,
+  loadMobileSnapshot,
+  type ApiSource,
+} from "../api/companionApi";
 
 type FlowStep =
   | "discover"
@@ -49,9 +65,9 @@ type FlowStep =
   | "wallet"
   | "review";
 
-const host = mockHosts[0];
-const activeBooking = mockBookings[0];
-const room = mockChatRooms[0];
+const fallbackHost = mockHosts[0];
+const fallbackBooking = mockBookings[0];
+const fallbackRoom = mockChatRooms[0];
 type IconProps = { size?: number; color?: string; fill?: string };
 const BadgeCheckIcon = BadgeCheck as ComponentType<IconProps>;
 const BellIcon = Bell as ComponentType<IconProps>;
@@ -71,6 +87,10 @@ const XIcon = X as ComponentType<IconProps>;
 
 export function TrustSwipeHome() {
   const [step, setStep] = useState<FlowStep>("discover");
+  const [snapshot, setSnapshot] = useState(fallbackSnapshot);
+  const [apiSource, setApiSource] = useState<ApiSource>("mock");
+  const [apiLoading, setApiLoading] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [matchMessage, setMatchMessage] = useState(
     "전시 보고 카페에서 대화하고 싶어요",
   );
@@ -79,8 +99,45 @@ export function TrustSwipeHome() {
   );
   const [guestCheckedIn, setGuestCheckedIn] = useState(false);
   const [hostCheckedIn, setHostCheckedIn] = useState(false);
-  const [bookingStatus, setBookingStatus] = useState(activeBooking.status);
+  const [bookingStatus, setBookingStatus] = useState(fallbackBooking.status);
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
+  const host = snapshot.hosts[0] ?? fallbackHost;
+  const activeBooking = snapshot.bookings[0] ?? fallbackBooking;
+  const room = snapshot.chatRooms[0] ?? fallbackRoom;
+
+  useEffect(() => {
+    let mounted = true;
+    setApiLoading(true);
+    loadMobileSnapshot()
+      .then((result) => {
+        if (!mounted) {
+          return;
+        }
+        setSnapshot(result.snapshot);
+        setApiSource(result.source);
+        setApiError(null);
+      })
+      .catch((error: unknown) => {
+        if (!mounted) {
+          return;
+        }
+        setApiSource("mock");
+        setApiError(error instanceof Error ? error.message : "api_error");
+      })
+      .finally(() => {
+        if (mounted) {
+          setApiLoading(false);
+        }
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setBookingStatus(activeBooking.status);
+  }, [activeBooking.status]);
 
   const matchModeration = useMemo(
     () => moderateContent(matchMessage),
@@ -146,11 +203,35 @@ export function TrustSwipeHome() {
       </View>
 
       <ScrollView contentContainerStyle={styles.container}>
+        <ApiStatus
+          error={apiError}
+          loading={apiLoading}
+          source={apiSource}
+          onRetry={() => {
+            setApiLoading(true);
+            loadMobileSnapshot()
+              .then((result) => {
+                setSnapshot(result.snapshot);
+                setApiSource(result.source);
+                setApiError(null);
+              })
+              .catch((error: unknown) => {
+                setApiSource("mock");
+                setApiError(
+                  error instanceof Error ? error.message : "api_error",
+                );
+              })
+              .finally(() => setApiLoading(false));
+          }}
+        />
+
         {step === "discover" && (
           <DiscoverScreen
+            host={host}
             onOpenDetail={() => setStep("detail")}
             onOpenOnboarding={() => setStep("onboarding")}
             onOpenWallet={() => setStep("wallet")}
+            wallet={snapshot.wallet}
           />
         )}
 
@@ -160,6 +241,7 @@ export function TrustSwipeHome() {
 
         {step === "detail" && (
           <DetailScreen
+            host={host}
             onBack={() => setStep("discover")}
             onMatch={() => setStep("match")}
           />
@@ -167,10 +249,12 @@ export function TrustSwipeHome() {
 
         {step === "match" && (
           <MatchScreen
+            host={host}
             message={matchMessage}
             moderation={matchModeration}
             onChangeMessage={setMatchMessage}
             onBack={() => setStep("detail")}
+            recentMatch={mockMatchRequests[0].message40}
             onSend={() => {
               if (matchModeration.allow) {
                 setStep("chat");
@@ -186,11 +270,13 @@ export function TrustSwipeHome() {
             onChangeMessage={setChatMessage}
             onReport={() => setChatMessage("카톡으로 계좌 보내면 되나요")}
             onBook={() => setStep("booking")}
+            room={room}
           />
         )}
 
         {step === "booking" && (
           <BookingScreen
+            activeBooking={activeBooking}
             estimate={bookingEstimate}
             guestCheckedIn={guestCheckedIn}
             hostCheckedIn={hostCheckedIn}
@@ -212,7 +298,11 @@ export function TrustSwipeHome() {
         )}
 
         {step === "wallet" && (
-          <WalletScreen onBack={() => setStep("discover")} />
+          <WalletScreen
+            ledger={snapshot.ledger}
+            onBack={() => setStep("discover")}
+            wallet={snapshot.wallet}
+          />
         )}
 
         {step === "review" && (
@@ -227,14 +317,59 @@ export function TrustSwipeHome() {
   );
 }
 
+function ApiStatus({
+  error,
+  loading,
+  onRetry,
+  source,
+}: {
+  error: string | null;
+  loading: boolean;
+  onRetry: () => void;
+  source: ApiSource;
+}) {
+  return (
+    <View style={styles.apiStatus}>
+      <View style={styles.apiStatusCopy}>
+        <Text style={styles.apiStatusTitle}>
+          {loading
+            ? "API 연결 확인 중"
+            : source === "api"
+              ? "DB API 연결"
+              : "Mock adapter"}
+        </Text>
+        <Text style={styles.apiStatusText}>
+          {error
+            ? "API 실패로 mock flow를 유지합니다."
+            : source === "api"
+              ? "서버 DB-backed snapshot을 표시합니다."
+              : "EXPO_PUBLIC_API_BASE_URL 설정 시 API로 전환됩니다."}
+        </Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        disabled={loading}
+        onPress={onRetry}
+        style={[styles.retryButton, loading && styles.buttonDisabled]}
+      >
+        <Text style={styles.retryButtonText}>재시도</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function DiscoverScreen({
+  host,
   onOpenDetail,
   onOpenOnboarding,
   onOpenWallet,
+  wallet,
 }: {
+  host: HostCard;
   onOpenDetail: () => void;
   onOpenOnboarding: () => void;
   onOpenWallet: () => void;
+  wallet: WalletSnapshot;
 }) {
   return (
     <>
@@ -245,7 +380,7 @@ function DiscoverScreen({
           style={styles.walletCopy}
         >
           <Text style={styles.stripLabel}>사용 가능 코인</Text>
-          <Text style={styles.stripValue}>{mockWallet.availableCoin}코인</Text>
+          <Text style={styles.stripValue}>{wallet.availableCoin}코인</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -365,9 +500,11 @@ function OnboardingScreen({ onComplete }: { onComplete: () => void }) {
 }
 
 function DetailScreen({
+  host,
   onBack,
   onMatch,
 }: {
+  host: HostCard;
   onBack: () => void;
   onMatch: () => void;
 }) {
@@ -421,16 +558,20 @@ function DetailScreen({
 }
 
 function MatchScreen({
+  host,
   message,
   moderation,
   onChangeMessage,
   onBack,
+  recentMatch,
   onSend,
 }: {
+  host: HostCard;
   message: string;
   moderation: ReturnType<typeof moderateContent>;
   onChangeMessage: (message: string) => void;
   onBack: () => void;
+  recentMatch: string;
   onSend: () => void;
 }) {
   return (
@@ -469,9 +610,7 @@ function MatchScreen({
           {moderation.allow ? "신청 보내고 채팅 열기" : "정책 위반 수정 필요"}
         </Text>
       </Pressable>
-      <Text style={styles.subtleText}>
-        최근 신청: {mockMatchRequests[0].message40}
-      </Text>
+      <Text style={styles.subtleText}>최근 신청: {recentMatch}</Text>
     </View>
   );
 }
@@ -482,12 +621,14 @@ function ChatScreen({
   onChangeMessage,
   onReport,
   onBook,
+  room,
 }: {
   message: string;
   moderation: ReturnType<typeof moderateContent>;
   onChangeMessage: (message: string) => void;
   onReport: () => void;
   onBook: () => void;
+  room: ChatRoomMock;
 }) {
   return (
     <View style={styles.section}>
@@ -536,6 +677,7 @@ function ChatScreen({
 }
 
 function BookingScreen({
+  activeBooking,
   estimate,
   guestCheckedIn,
   hostCheckedIn,
@@ -545,6 +687,7 @@ function BookingScreen({
   onHostCheckIn,
   onComplete,
 }: {
+  activeBooking: BookingMock;
   estimate: ReturnType<typeof estimateBookingCoins>;
   guestCheckedIn: boolean;
   hostCheckedIn: boolean;
@@ -615,12 +758,27 @@ function BookingScreen({
           <Text style={styles.primaryButtonText}>종료하고 후기</Text>
         </Pressable>
       </View>
+      <View style={styles.notice}>
+        <Text style={styles.noticeTitle}>상태 machine</Text>
+        <Text style={styles.noticeText}>
+          Host confirm → Guest prepay → escrow hold → mutual check-in →
+          completion → review → payout pending
+        </Text>
+      </View>
       <Text style={styles.subtleText}>현재 상태: {status}</Text>
     </View>
   );
 }
 
-function WalletScreen({ onBack }: { onBack: () => void }) {
+function WalletScreen({
+  ledger,
+  onBack,
+  wallet,
+}: {
+  ledger: LedgerEventMock[];
+  onBack: () => void;
+  wallet: WalletSnapshot;
+}) {
   return (
     <View style={styles.section}>
       <Pressable accessibilityRole="button" onPress={onBack}>
@@ -634,17 +792,26 @@ function WalletScreen({ onBack }: { onBack: () => void }) {
         <Metric
           icon={<WalletIcon size={17} color="#2563EB" />}
           label="사용 가능"
-          value={`${mockWallet.availableCoin}`}
+          value={`${wallet.availableCoin}`}
         />
         <Metric
           icon={<ShieldAlertIcon size={17} color="#2563EB" />}
           label="에스크로 잠김"
-          value={`${mockWallet.lockedCoin}`}
+          value={`${wallet.lockedCoin}`}
         />
       </View>
+      {wallet.availableCoin < 100 && (
+        <View style={styles.notice}>
+          <Text style={styles.noticeTitle}>코인 부족</Text>
+          <Text style={styles.noticeText}>
+            mock top-up만 가능합니다. 실제 결제 provider는 연결되어 있지
+            않습니다.
+          </Text>
+        </View>
+      )}
       <View style={styles.listGroup}>
         <Text style={styles.groupTitle}>원장</Text>
-        {mockLedgerEvents.slice(0, 4).map((event) => (
+        {ledger.slice(0, 4).map((event) => (
           <View key={event.id} style={styles.listRow}>
             <CircleDollarSignIcon size={18} color="#0F766E" />
             <View style={styles.rowCopy}>
@@ -866,6 +1033,48 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     padding: 14,
+  },
+  apiStatus: {
+    alignItems: "center",
+    backgroundColor: "#ECFDF5",
+    borderColor: "#A7F3D0",
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 10,
+    justifyContent: "space-between",
+    padding: 12,
+  },
+  apiStatusCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  apiStatusTitle: {
+    color: "#0F766E",
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  apiStatusText: {
+    color: "#28544E",
+    fontSize: 12,
+    fontWeight: "700",
+    lineHeight: 17,
+    marginTop: 2,
+  },
+  retryButton: {
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderColor: "#A7F3D0",
+    borderRadius: 8,
+    borderWidth: 1,
+    minHeight: 36,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+  },
+  retryButtonText: {
+    color: "#0F766E",
+    fontSize: 12,
+    fontWeight: "800",
   },
   walletCopy: {
     flex: 1,

@@ -20,6 +20,8 @@ Core models:
 - `Review`
 - `Report`
 - `ModerationRule`
+- `ModerationEvent`
+- `UserBlock`
 - `PayoutAccount`
 - `Payout`
 - `AdminAuditLog`
@@ -30,6 +32,9 @@ Important constraints:
 - one profile per user
 - no negative wallet balances
 - unique idempotency key for ledger events
+- ledger event balance/locked snapshots for reconciliation
+- moderation events persisted for UGC checks
+- unique user block pairs
 - approved profiles only in discovery
 - booking escrow state changes happen server-side only
 
@@ -44,5 +49,6 @@ Important constraints:
   ledger events.
 - Accepted match request, chat room, public-place booking, one check-in, report,
   review, payout request, moderation rules, and admin audit log.
+- Platform internal account for platform-fee ledger events.
 
 All generated provider references are mock-only.

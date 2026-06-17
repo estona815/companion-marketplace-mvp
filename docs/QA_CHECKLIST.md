@@ -6,6 +6,9 @@
 - `pnpm lint`
 - `pnpm typecheck`
 - `pnpm test`
+- `pnpm qa:api-smoke`
+- `pnpm qa:moderation`
+- `pnpm qa:ledger`
 - `pnpm --filter @companion/admin build`
 - API health check
 - Prisma schema validation
@@ -30,6 +33,8 @@
 - Extension requires both consent and payment.
 - Reports appear in admin queue.
 - Admin action writes audit log.
+- Admin moderation rule create/update/disable writes audit log.
+- Ledger reconciliation endpoint reports wallet locked-balance drift.
 - Payment, payout, adult verification, phone, call, and object storage providers
   remain mock-only.
 - Coin copy remains internal prepaid credit copy and never crypto/token copy.

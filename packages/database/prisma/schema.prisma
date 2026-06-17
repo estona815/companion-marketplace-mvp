@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider   = "prisma-client-js"
+  engineType = "binary"
 }
 
 datasource db {
@@ -71,6 +72,9 @@ model User {
   sentMessages  Message[]
   reports       Report[]       @relation("ReporterReports")
   receivedReports Report[]     @relation("TargetReports")
+  moderationEvents ModerationEvent[]
+  blocksCreated UserBlock[]     @relation("UserBlocksCreated")
+  blocksReceived UserBlock[]    @relation("UserBlocksReceived")
 }
 
 model Profile {
@@ -139,14 +143,20 @@ model LedgerEvent {
   bookingId       String?
   eventType       String
   amountCoin      Int
+  balanceAfterCoin Int?
+  lockedAfterCoin  Int?
   currencyAmount  Decimal?
   platformFeeCoin Int      @default(0)
   taxCoin         Int      @default(0)
   status          String   @default("posted")
   idempotencyKey  String   @unique
+  description     String?
   metadataJson    Json     @default("{}")
   createdAt       DateTime @default(now())
   user            User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([bookingId])
 }
 
 model Payment {
@@ -162,6 +172,7 @@ model Payment {
   createdAt         DateTime @default(now())
 
   @@unique([provider, providerPaymentId])
+  @@index([userId, createdAt])
 }
 
 model MatchRequest {
@@ -175,6 +186,9 @@ model MatchRequest {
   createdAt        DateTime         @default(now())
   respondedAt      DateTime?
   chatRoom         ChatRoom?
+
+  @@index([guestId, createdAt])
+  @@index([hostId, createdAt])
 }
 
 model ChatRoom {
@@ -200,6 +214,8 @@ model Message {
   createdAt        DateTime         @default(now())
   room             ChatRoom         @relation(fields: [roomId], references: [id])
   sender           User             @relation(fields: [senderId], references: [id])
+
+  @@index([roomId, createdAt])
 }
 
 model Booking {
@@ -226,6 +242,10 @@ model Booking {
   checkins             BookingCheckin[]
   extensions           BookingExtension[]
   reviews              Review[]
+
+  @@index([guestId, createdAt])
+  @@index([hostId, createdAt])
+  @@index([status, createdAt])
 }
 
 model BookingCheckin {
@@ -285,6 +305,9 @@ model Report {
   resolvedAt   DateTime?
   reporter     User     @relation("ReporterReports", fields: [reporterId], references: [id])
   targetUser   User?    @relation("TargetReports", fields: [targetUserId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
 }
 
 model ModerationRule {
@@ -294,6 +317,39 @@ model ModerationRule {
   severity String
   action   String
   active   Boolean @default(true)
+}
+
+model ModerationEvent {
+  id             String           @id @default(cuid())
+  userId         String?
+  sourceType     String
+  sourceId       String?
+  contentHash    String
+  sanitizedText  String?
+  status         ModerationStatus
+  severity       String
+  categories     String[]         @default([])
+  action         String
+  provider       String           @default("local_rules")
+  metadataJson   Json             @default("{}")
+  createdAt      DateTime         @default(now())
+  user           User?            @relation(fields: [userId], references: [id])
+
+  @@index([sourceType, sourceId])
+  @@index([status, createdAt])
+}
+
+model UserBlock {
+  id            String   @id @default(cuid())
+  blockerId     String
+  blockedUserId String
+  reason        String?
+  createdAt     DateTime @default(now())
+  blocker       User     @relation("UserBlocksCreated", fields: [blockerId], references: [id])
+  blockedUser   User     @relation("UserBlocksReceived", fields: [blockedUserId], references: [id])
+
+  @@unique([blockerId, blockedUserId])
+  @@index([blockedUserId, createdAt])
 }
 
 model PayoutAccount {
@@ -318,6 +374,9 @@ model Payout {
   status               String   @default("requested")
   createdAt            DateTime @default(now())
   paidAt               DateTime?
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
 }
 
 model AdminAuditLog {
@@ -329,5 +388,7 @@ model AdminAuditLog {
   beforeJson Json?
   afterJson  Json?
   createdAt  DateTime @default(now())
-}
 
+  @@index([adminId, createdAt])
+  @@index([targetType, targetId])
+}

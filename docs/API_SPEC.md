@@ -3,9 +3,10 @@
 All protected endpoints require JWT. All money-moving endpoints require
 `Idempotency-Key`.
 
-Public MVP note: the current Nest app returns mock data and mock provider
-responses. JWT enforcement, real payment capture, real payout, real age
-verification, and real call providers are intentionally not enabled.
+Public MVP note: the current Nest app uses Prisma-backed persistence for the
+mock flow and mock provider responses. JWT enforcement, real payment capture,
+real payout, real age verification, and real call providers are intentionally
+not enabled.
 
 ## Auth
 
@@ -75,8 +76,12 @@ verification, and real call providers are intentionally not enabled.
 - `POST /admin/bookings/:id/refund`
 - `POST /admin/bookings/:id/release-escrow`
 - `GET /admin/ledger`
+- `GET /admin/ledger/reconciliation`
 - `GET /admin/payouts`
 - `GET /admin/moderation-rules`
+- `POST /admin/moderation-rules`
+- `PATCH /admin/moderation-rules/:id`
+- `DELETE /admin/moderation-rules/:id`
 - `GET /admin/audit-logs`
 
 ## Moderation
@@ -84,6 +89,6 @@ verification, and real call providers are intentionally not enabled.
 - `GET /moderation/rules`
 - `POST /moderation/check`
 
-The mock moderation engine blocks or routes to review for contact exchange,
-external payment, sexual transaction, private-place request, minor safety, and
-illegal-activity phrases.
+The moderation engine reads DB rules, blocks or routes to review for contact
+exchange, external payment, sexual transaction, private-place request, minor
+safety, illegal-activity, and harassment phrases, and records moderation events.

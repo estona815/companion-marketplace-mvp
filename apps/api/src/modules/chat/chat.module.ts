@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -8,54 +7,26 @@ import {
   Param,
   Post,
 } from "@nestjs/common";
-import { createMockLedgerEvent, mockChatRooms } from "@companion/shared";
-import { ModerationModule } from "../moderation/moderation.module";
-import { ModerationService } from "../moderation/moderation.service";
+import { requireIdempotencyKey } from "../../common/request";
+import { MarketplaceService } from "../marketplace/marketplace.service";
 
 @Controller("chat")
 class ChatController {
-  constructor(private readonly moderation: ModerationService) {}
+  constructor(private readonly marketplace: MarketplaceService) {}
 
   @Get("rooms")
   rooms() {
-    return {
-      data: mockChatRooms,
-      policy: "chat opens only after accepted match",
-    };
+    return this.marketplace.listChatRooms();
   }
 
   @Get("rooms/:id/messages")
   messages(@Param("id") id: string) {
-    const room =
-      mockChatRooms.find((item) => item.id === id) ?? mockChatRooms[0];
-    return {
-      roomId: room.id,
-      data: room.messages,
-    };
+    return this.marketplace.listMessages(id);
   }
 
   @Post("rooms/:id/messages")
   message(@Param("id") id: string, @Body() body: { content: string }) {
-    const result = this.moderation.moderateContent(body.content ?? "");
-    return {
-      roomId: id,
-      moderation: result,
-      message: result.allow
-        ? {
-            id: "message_mock",
-            moderationStatus: "allowed",
-            status: "sent",
-            content: result.sanitizedContent,
-          }
-        : {
-            id: "message_blocked",
-            moderationStatus: result.adminReviewRequired
-              ? "pending_review"
-              : "blocked",
-            status: "blocked_by_moderation",
-            content: null,
-          },
-    };
+    return this.marketplace.createChatMessage(id, body);
   }
 
   @Post("rooms/:id/gift")
@@ -64,22 +35,11 @@ class ChatController {
     @Headers("idempotency-key") idempotencyKey: string | undefined,
     @Body() body: { amountCoin?: number },
   ) {
-    if (!idempotencyKey) {
-      throw new BadRequestException("Idempotency-Key header is required.");
-    }
-
-    const amountCoin = Math.max(1, body.amountCoin ?? 1);
-    return {
-      roomId: id,
-      status: "gift_recorded_mock",
-      provider: "mock_internal_wallet",
-      ledgerEvent: createMockLedgerEvent({
-        eventType: "coin_gift",
-        amountCoin: -amountCoin,
-        idempotencyKey,
-        description: "Mock in-app coin gift",
-      }),
-    };
+    return this.marketplace.giftChatRoom(
+      id,
+      requireIdempotencyKey(idempotencyKey),
+      body,
+    );
   }
 
   @Post("rooms/:id/report")
@@ -87,28 +47,16 @@ class ChatController {
     @Param("id") id: string,
     @Body() body: { category?: string; content?: string },
   ) {
-    return {
-      id: "report_chat_mock",
-      targetType: "chat",
-      targetId: id,
-      category: body.category ?? "harassment",
-      content: body.content ?? "",
-      status: "open",
-    };
+    return this.marketplace.reportChatRoom(id, body);
   }
 
   @Post("rooms/:id/block")
   block(@Param("id") id: string) {
-    return {
-      roomId: id,
-      status: "blocked",
-      furtherMessagesDisabled: true,
-    };
+    return this.marketplace.blockChatRoom(id);
   }
 }
 
 @Module({
-  imports: [ModerationModule],
   controllers: [ChatController],
 })
 export class ChatModule {}

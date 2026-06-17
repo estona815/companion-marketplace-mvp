@@ -15,6 +15,9 @@
     "lint": "pnpm --recursive lint",
     "typecheck": "pnpm --recursive typecheck",
     "test": "pnpm --recursive test",
+    "qa:api-smoke": "node scripts/api-smoke.mjs",
+    "qa:moderation": "node scripts/moderation-regression.mjs",
+    "qa:ledger": "node scripts/ledger-transaction-test.mjs",
     "db:generate": "pnpm --filter @companion/database db:generate",
     "db:migrate": "pnpm --filter @companion/database db:migrate",
     "db:seed": "pnpm --filter @companion/database db:seed"

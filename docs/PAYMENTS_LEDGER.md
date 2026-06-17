@@ -26,6 +26,10 @@
 - Booking payment moves coins from balance to locked escrow.
 - Completion releases Host payout and platform fee.
 - Dispute keeps escrow locked until admin resolution.
+- Refund/release/complete operations run inside DB transactions and guard
+  duplicate processing with idempotency keys.
+- `GET /admin/ledger/reconciliation` reports wallet/locked-ledger drift for
+  admin review.
 - Real payment and payout providers are disabled in public MVP.
 
 ## Event Types
