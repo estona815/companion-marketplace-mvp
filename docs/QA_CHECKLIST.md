@@ -2,9 +2,11 @@
 
 ## Required Checks
 
+- `pnpm format:check`
 - `pnpm lint`
 - `pnpm typecheck`
 - `pnpm test`
+- `pnpm --filter @companion/admin build`
 - API health check
 - Prisma schema validation
 - Admin page load
@@ -28,4 +30,24 @@
 - Extension requires both consent and payment.
 - Reports appear in admin queue.
 - Admin action writes audit log.
+- Payment, payout, adult verification, phone, call, and object storage providers
+  remain mock-only.
+- Coin copy remains internal prepaid credit copy and never crypto/token copy.
 
+## Manual Flow Smoke
+
+Mobile:
+
+1. Trust Swipe home opens.
+2. Open Host profile detail.
+3. Send a valid 40-character-or-fewer match request.
+4. Enter a blocked chat phrase such as `카톡으로 계좌 보내면 되나요`.
+5. Create booking, pay escrow, check in as Guest, check in as Host.
+6. Complete booking and submit review.
+
+Admin:
+
+1. Load dashboard.
+2. Confirm profile review, reports, bookings, ledger, payouts, moderation rules,
+   and audit logs are visible.
+3. Confirm mock provider warning is visible.

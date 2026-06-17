@@ -23,8 +23,7 @@ import { WalletModule } from "./wallet/wallet.module";
     ModerationModule,
     ReportsModule,
     ReviewsModule,
-    AdminModule
-  ]
+    AdminModule,
+  ],
 })
 export class AppModule {}
-

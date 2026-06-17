@@ -9,6 +9,8 @@
     "dev:mobile": "pnpm --filter @companion/mobile dev",
     "dev:api": "pnpm --filter @companion/api dev",
     "dev:admin": "pnpm --filter @companion/admin dev",
+    "format": "prettier --write \"**/*.{ts,tsx,md,json,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,md,json,css}\"",
     "lint": "pnpm --recursive lint",
     "typecheck": "pnpm --recursive typecheck",
     "test": "pnpm --recursive test",
@@ -17,7 +19,7 @@
     "db:seed": "pnpm --filter @companion/database db:seed"
   },
   "devDependencies": {
+    "prettier": "^3.4.2",
     "typescript": "^5.6.3"
   }
 }
-

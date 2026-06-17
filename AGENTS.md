@@ -50,4 +50,3 @@ Before release, run:
 - tablet viewport checks at 768px
 - desktop admin check
 - console error check
-

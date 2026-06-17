@@ -8,9 +8,12 @@ build
 .next
 .expo
 coverage
+output
+reports
+screenshots
 *.log
+*.tsbuildinfo
 .DS_Store
 apps/mobile/.expo
 apps/mobile/web-build
 packages/database/prisma/dev.db
-

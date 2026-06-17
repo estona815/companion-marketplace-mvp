@@ -16,10 +16,9 @@ export default function App() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F7FAFC"
+    backgroundColor: "#F7FAFC",
   },
   app: {
-    flex: 1
-  }
+    flex: 1,
+  },
 });
-

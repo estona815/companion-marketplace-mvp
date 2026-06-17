@@ -54,4 +54,3 @@ activities with approved Hosts using internal coin credits.
 All surfaces must prohibit sexual services, paid physical contact, private
 locations, off-platform contact exchange, off-platform payment, coercion,
 harassment, doxxing, minors, illegal activity, and crypto/chain functionality.
-

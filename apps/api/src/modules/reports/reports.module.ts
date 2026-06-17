@@ -1,7 +1,15 @@
-import { Body, Controller, Module, Post } from "@nestjs/common";
+import { Body, Controller, Get, Module, Post } from "@nestjs/common";
+import { mockReports } from "@companion/shared";
 
 @Controller("reports")
 class ReportsController {
+  @Get()
+  list() {
+    return {
+      data: mockReports
+    };
+  }
+
   @Post()
   create(@Body() body: { targetType: string; category: string }) {
     return {
@@ -17,4 +25,3 @@ class ReportsController {
   controllers: [ReportsController]
 })
 export class ReportsModule {}
-

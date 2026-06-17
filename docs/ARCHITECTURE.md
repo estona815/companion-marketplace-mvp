@@ -34,4 +34,3 @@ Production integrations must stay behind interfaces:
 - `ObjectStorageProvider`
 
 Public MVP uses mock providers only.
-

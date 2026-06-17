@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev --name init",
-    "db:seed": "tsx prisma/seed.ts",
-    "lint": "tsc --noEmit",
-    "typecheck": "tsc --noEmit",
-    "test": "prisma validate"
+    "with-env": "sh -c 'set -a; [ ! -f ../../.env ] || . ../../.env; set +a; export DATABASE_URL=\"${DATABASE_URL:-postgresql://companion:companion@localhost:5432/companion_mvp}\"; \"$@\"' --",
+    "db:generate": "pnpm with-env prisma generate",
+    "db:migrate": "pnpm with-env prisma migrate dev --name init",
+    "db:seed": "pnpm with-env tsx prisma/seed.ts",
+    "lint": "pnpm typecheck",
+    "typecheck": "pnpm db:generate && tsc --noEmit",
+    "test": "pnpm with-env prisma validate"
   },
   "dependencies": {
     "@prisma/client": "^6.0.1"
@@ -20,4 +21,3 @@
     "typescript": "^5.6.3"
   }
 }
-

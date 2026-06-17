@@ -2,7 +2,7 @@
   "name": "@companion/mobile",
   "version": "0.1.0",
   "private": true,
-  "main": "src/App.tsx",
+  "main": "index.ts",
   "scripts": {
     "dev": "expo start",
     "lint": "tsc --noEmit",
@@ -10,18 +10,34 @@
     "test": "node -e \"console.log('mobile smoke ok')\""
   },
   "dependencies": {
+    "@babel/runtime": "^7.29.7",
     "@companion/shared": "workspace:*",
+    "@expo/metro-runtime": "~4.0.1",
     "@expo/vector-icons": "^14.0.4",
+    "@react-native/normalize-colors": "0.76.9",
+    "css-in-js-utils": "3.1.0",
     "expo": "^52.0.0",
+    "expo-modules-core": "2.2.3",
     "expo-status-bar": "~2.0.0",
+    "fbjs": "3.0.5",
+    "hyphenate-style-name": "1.1.0",
+    "inline-style-prefixer": "6.0.4",
+    "invariant": "2.2.4",
     "lucide-react-native": "^0.468.0",
+    "postcss-value-parser": "4.2.0",
     "react": "18.3.1",
-    "react-native": "0.76.5",
-    "react-native-safe-area-context": "^4.12.0"
+    "react-dom": "18.3.1",
+    "react-native": "0.76.9",
+    "react-native-safe-area-context": "^4.12.0",
+    "react-native-svg": "15.8.0",
+    "react-native-web": "~0.19.13",
+    "scheduler": "0.23.2",
+    "styleq": "0.1.3"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",
+    "metro-config": "0.81.5",
+    "metro-runtime": "0.81.5",
     "typescript": "^5.6.3"
   }
 }
-

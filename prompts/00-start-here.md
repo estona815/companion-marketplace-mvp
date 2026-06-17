@@ -8,4 +8,3 @@ private-room matching, off-platform payment, contact exchange, crypto, minors
 access, or liability-evasion logic.
 
 Start with `EPIC-04 Trust Swipe discovery` unless another issue is assigned.
-

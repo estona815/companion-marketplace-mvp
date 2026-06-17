@@ -46,4 +46,3 @@
 - `refund_rejected`
 - `chargeback`
 - `admin_adjustment`
-
