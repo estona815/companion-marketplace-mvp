@@ -393,5 +393,9 @@ model AdminAuditLog {
   createdAt  DateTime @default(now())
 
   @@index([adminId, createdAt])
+  @@index([actorRole, createdAt])
+  @@index([action, createdAt])
   @@index([targetType, targetId])
+  @@index([requestId])
+  @@index([idempotencyKey])
 }

@@ -13,11 +13,15 @@ Generated: 2026-06-17
 - `pnpm --filter @companion/database test`: pass
 - `pnpm --filter @companion/admin build`: pass
 - `pnpm build:mobile:web`: pass
+- Playwright viewport/PWA/console/request/accessibility smoke: pass for admin
+  and mobile at 390, 430, 768, and 1440 widths
 
 Build note:
 
 - `pnpm --filter @companion/admin build` passed with a local Next SWC native
   module code-signing warning. Next fell back and completed successfully.
+- `pnpm build:mobile:web` passed after mobile mock auth headers were changed to
+  guest defaults.
 
 DB note:
 
@@ -30,8 +34,11 @@ DB note:
   running migrated/seeded DB and API server.
 - `pnpm qa:security` also requires a running API server because it checks live RBAC
   guard responses.
-- `pnpm qa:api-smoke` was attempted without `pnpm dev:api` and failed with
-  `ECONNREFUSED :4000`, as expected in this environment.
+- `pnpm dev:api` reached Nest route registration, then failed at Prisma connect
+  with `P1001` because PostgreSQL is unavailable.
+- `pnpm qa:api-smoke`, `pnpm qa:moderation`, `pnpm qa:ledger`, and
+  `pnpm qa:security` were attempted after that and failed with
+  `ECONNREFUSED :4000`, as expected when the API cannot stay running.
 
 ## API Smoke
 
@@ -51,6 +58,10 @@ Expected after DB startup:
 - `GET /admin/ledger/reconciliation`
 - Booking create -> host confirm -> guest pay -> mutual check-in -> completion
   transaction flow
+- Moderation write-path checks for match request, chat message, booking
+  location, and review content
+- Admin RBAC checks for missing auth, guest forbidden, admin allowed, finance
+  admin denied on safety rule create, and safety admin allowed on rule create
 
 ## Playwright UI
 
@@ -63,19 +74,25 @@ Viewports checked:
 
 Results:
 
-- Admin: no console errors, no request failures, PWA manifest/SW pass at all
-  viewports; one run observed a minor horizontal overflow check mismatch at
-  390px (scrollWidth 401, innerWidth 390).
+- Admin: no console errors, no request failures, no horizontal overflow, PWA
+  manifest/SW pass, no unnamed interactive controls, and no missing image alt
+  attributes at 390, 430, 768, and 1440 widths.
 - Mobile web export: no console errors, no request failures, no horizontal
-  overflow at 390, 430, 768, and 1440 widths.
-- Mobile displayed the new `Mock adapter` status and preserves the Trust Swipe
-  mock flow when API base URL is not set.
+  overflow, PWA manifest/SW pass, no unnamed interactive controls, and no
+  missing image alt attributes at 390, 430, 768, and 1440 widths.
+- Mobile displayed the `Mock adapter` status and preserves the Trust Swipe mock
+  flow when API base URL is not set in the web bundle.
 
 ## Lighthouse
 
-- Admin: performance 0.75, accessibility 1.00, best practices 0.96, SEO 1.00.
-- Mobile web dev: performance 0.67, accessibility 0.93, best practices 0.96,
-  SEO 0.83.
+- Lighthouse Node API ran but returned `null` category/audit scores in this
+  local setup.
+- Lighthouse CLI was attempted with Chrome for Testing and failed with
+  `NO_FCP` ("page did not paint any content"), so current Lighthouse scores are
+  not reported from this environment.
+- Playwright-based accessibility smoke was used as the current fallback check:
+  interactive controls are named, admin has main/headings, and mobile has a
+  header role plus labeled profile imagery.
 
 ## PWA Check
 
@@ -101,6 +118,9 @@ Playwright PWA verification on 2026-06-17:
 ## Security QA scripts
 
 - `pnpm qa:security` is added and expects running API + DB-backed auth context.
+- Protected endpoints now require explicit mock auth headers; missing headers
+  should return 401 and admin role mismatches should return 403.
+- Sensitive admin writes require `reason` or `note` and persist audit context.
 - In this environment, DB unavailability causes API startup to fail (`P1001`),
   and API-gated scripts fail with `ECONNREFUSED` to `127.0.0.1:4000`.
 

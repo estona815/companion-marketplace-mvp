@@ -37,6 +37,9 @@ Important constraints:
 - unique user block pairs
 - approved profiles only in discovery
 - booking escrow state changes happen server-side only
+- admin audit logs include actor role, request id, idempotency key, sanitized
+  before/after payloads, and filter indexes for actor, action, target, request,
+  and idempotency lookups
 
 ## Seed Data
 

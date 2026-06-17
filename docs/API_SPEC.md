@@ -9,7 +9,9 @@ Use one of:
 - `x-request-id`
 - `x-mock-session` JSON payload `{\"role\": \"admin\", \"userId\": \"...\"}`
 
-Public MVP note: no JWT middleware, no live auth provider. Failed authz responses use
+Public MVP note: no JWT middleware, no live auth provider. Protected endpoints
+without explicit mock auth headers return 401, role mismatches return 403, and
+failed authz responses use
 `{ error: { code, status, message }, request: { requestId, path } }`.
 
 Public MVP note: the current Nest app uses Prisma-backed persistence for the
@@ -78,19 +80,21 @@ not enabled.
 - `GET /admin/users`
 - `GET /admin/profile-reviews`
 - `POST /admin/profile-reviews/:id/approve`
-- `POST /admin/profile-reviews/:id/reject`
+- `POST /admin/profile-reviews/:id/reject` (`reason` required)
 - `GET /admin/reports`
-- `POST /admin/reports/:id/resolve`
+- `POST /admin/reports/:id/resolve` (`note` required)
 - `GET /admin/bookings`
-- `POST /admin/bookings/:id/refund`
-- `POST /admin/bookings/:id/release-escrow`
+- `POST /admin/bookings/:id/refund` (`reason` required,
+  `Idempotency-Key` required)
+- `POST /admin/bookings/:id/release-escrow` (`reason` required,
+  `Idempotency-Key` required)
 - `GET /admin/ledger`
 - `GET /admin/ledger/reconciliation`
 - `GET /admin/payouts`
 - `GET /admin/moderation-rules`
-- `POST /admin/moderation-rules`
-- `PATCH /admin/moderation-rules/:id`
-- `DELETE /admin/moderation-rules/:id`
+- `POST /admin/moderation-rules` (`reason` required)
+- `PATCH /admin/moderation-rules/:id` (`reason` required)
+- `DELETE /admin/moderation-rules/:id` (`reason` required)
 - `GET /admin/audit-logs?actorId=...&actorRole=...&action=...&targetType=...&targetId=...&from=2026-06-17&to=2026-06-18&limit=200`
 
 ## Moderation

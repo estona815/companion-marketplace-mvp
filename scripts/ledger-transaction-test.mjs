@@ -62,7 +62,10 @@ const paid = await request(`/bookings/${created.id}/pay`, {
   method: "POST",
   headers: { "idempotency-key": payKey },
 });
-assert(paid.status === "paid_escrow", "pay did not move booking to paid_escrow");
+assert(
+  paid.status === "paid_escrow",
+  "pay did not move booking to paid_escrow",
+);
 assert(paid.ledgerEvent?.eventType === "escrow_hold", "escrow ledger missing");
 
 const paidReplay = await request(`/bookings/${created.id}/pay`, {
@@ -80,6 +83,15 @@ const active = await request(`/bookings/${created.id}/checkin`, {
   body: JSON.stringify({ role: "host", safetyConfirmed: true }),
 });
 assert(active.status === "active", "mutual check-in did not activate booking");
+
+const duplicateCheckin = await request(`/bookings/${created.id}/checkin`, {
+  method: "POST",
+  body: JSON.stringify({ role: "guest", safetyConfirmed: true }),
+});
+assert(
+  duplicateCheckin.status === "active",
+  "duplicate check-in should keep booking active",
+);
 
 const completeKey = `${runId}:complete`;
 const completed = await request(`/bookings/${created.id}/complete`, {
@@ -100,6 +112,36 @@ assert(
   completedReplay.idempotentReplay === true ||
     completedReplay.duplicatePrevented === true,
   "completion duplicate protection failed",
+);
+
+const refundAfterComplete = await request(
+  `/admin/bookings/${created.id}/refund`,
+  {
+    method: "POST",
+    headers: { "idempotency-key": `${runId}:refund_after_complete` },
+    body: JSON.stringify({
+      reason: "QA completed booking refund duplicate guard",
+    }),
+  },
+);
+assert(
+  refundAfterComplete.duplicatePrevented === true,
+  "completed booking refund duplicate guard failed",
+);
+
+const releaseAfterComplete = await request(
+  `/admin/bookings/${created.id}/release-escrow`,
+  {
+    method: "POST",
+    headers: { "idempotency-key": `${runId}:release_after_complete` },
+    body: JSON.stringify({
+      reason: "QA completed booking release duplicate guard",
+    }),
+  },
+);
+assert(
+  releaseAfterComplete.duplicatePrevented === true,
+  "completed booking release duplicate guard failed",
 );
 
 console.log("ledger transaction ok");

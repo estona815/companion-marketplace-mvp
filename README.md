@@ -53,8 +53,14 @@ Implemented in this branch:
   reports, reviews, moderation rules, ledger, payouts, and admin audit logs.
 - Transactional wallet/ledger/booking state changes with idempotency-key replay
   protection for money-moving endpoints.
+- Mock auth/RBAC shell for protected endpoints, with admin-family role guards,
+  structured error responses, request ids, audit context, and required admin
+  reasons for sensitive write actions.
+- Ledger reconciliation that checks booking terminal states and related
+  release/refund events before flagging locked-coin drift.
 - Admin and mobile app API-adapter structure with mock fallback when local API
-  or DB is unavailable.
+  or DB is unavailable. The admin adapter uses mock admin headers; the mobile
+  adapter uses mock guest headers.
 
 Production integrations are intentionally disabled. Payment, payout, adult
 verification, phone, call, and storage behavior is represented by mock providers

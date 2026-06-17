@@ -41,6 +41,7 @@ a {
   display: grid;
   grid-template-columns: 260px 1fr;
   min-height: 100vh;
+  min-width: 0;
 }
 
 .sidebar {
@@ -53,6 +54,7 @@ a {
   position: sticky;
   top: 0;
   height: 100vh;
+  min-width: 0;
 }
 
 .eyebrow {
@@ -94,6 +96,7 @@ nav a {
   border-radius: 8px;
   color: var(--muted);
   font-weight: 800;
+  overflow-wrap: anywhere;
   padding: 12px;
 }
 
@@ -127,6 +130,7 @@ nav a:focus-visible {
 .content {
   display: grid;
   gap: 22px;
+  min-width: 0;
   padding: 32px;
 }
 

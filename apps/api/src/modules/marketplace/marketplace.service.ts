@@ -22,7 +22,10 @@ import {
   positiveInt,
   requiredString,
 } from "../../common/request";
-import type { AdminAuditContext } from "../../common/security-context";
+import {
+  sanitizeForLog,
+  type AdminAuditContext,
+} from "../../common/security-context";
 import {
   mockAgeVerificationProvider,
   mockPaymentProvider,
@@ -1306,7 +1309,7 @@ export class MarketplaceService {
     context?: AdminAuditContext,
   ) {
     const profileId = id.replace(/^profile_review_/, "");
-    const reason = optionalString(body.reason, 500) ?? "policy_review_failed";
+    const reason = requiredString(body.reason, "reason", 500);
     const profile = await this.prisma.profile.update({
       where: { id: profileId },
       data: {
@@ -1330,7 +1333,7 @@ export class MarketplaceService {
     body: { note?: string },
     context?: AdminAuditContext,
   ) {
-    const note = optionalString(body.note, 500) ?? "resolved in admin";
+    const note = requiredString(body.note, "note", 500);
     const report = await this.prisma.report.update({
       where: { id },
       data: { status: "resolved", adminNote: note, resolvedAt: new Date() },
@@ -1362,8 +1365,10 @@ export class MarketplaceService {
   async refundBooking(
     id: string,
     idempotencyKey: string,
+    body: { reason?: string },
     context?: AdminAuditContext,
   ) {
+    const reason = requiredString(body.reason, "reason", 500);
     return this.prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({
         where: { id },
@@ -1394,14 +1399,18 @@ export class MarketplaceService {
         };
       }
 
+      const heldCoin = await this.getPostedEscrowHeldCoin(
+        tx,
+        booking.id,
+        booking.guestId,
+        booking.totalCoin,
+      );
+      const guestWalletBefore = await this.ensureWallet(tx, booking.guestId);
       const wallet = await this.applyWalletDelta(
         tx,
         booking.guestId,
-        booking.totalCoin,
-        -Math.min(
-          booking.totalCoin,
-          (await this.ensureWallet(tx, booking.guestId)).lockedCoin,
-        ),
+        heldCoin,
+        -Math.min(heldCoin, guestWalletBefore.lockedCoin),
       );
       const updated = await tx.booking.update({
         where: { id },
@@ -1414,12 +1423,13 @@ export class MarketplaceService {
           relatedUserId: booking.hostId,
           bookingId: booking.id,
           eventType: "refund_approved",
-          amountCoin: booking.totalCoin,
+          amountCoin: heldCoin,
           balanceAfterCoin: wallet.balanceCoin,
           lockedAfterCoin: wallet.lockedCoin,
           status: "posted",
           idempotencyKey,
           description: "Admin approved refund",
+          metadataJson: { reason },
         },
       });
       const auditLog = await tx.adminAuditLog.create({
@@ -1431,7 +1441,7 @@ export class MarketplaceService {
           action: "booking_refunded",
           targetType: "booking",
           targetId: id,
-          afterJson: { ledgerEventId: ledger.id },
+          afterJson: { ledgerEventId: ledger.id, reason },
         },
       });
 
@@ -1446,13 +1456,16 @@ export class MarketplaceService {
   async releaseEscrowAdmin(
     id: string,
     idempotencyKey: string,
+    body: { reason?: string },
     context?: AdminAuditContext,
   ) {
+    const reason = requiredString(body.reason, "reason", 500);
     return this.releaseBookingEscrow(
       id,
       idempotencyKey,
       "booking_escrow_released",
       context,
+      reason,
     );
   }
 
@@ -1472,31 +1485,91 @@ export class MarketplaceService {
     const results = await Promise.all(
       wallets.map(async (wallet) => {
         const events = await this.prisma.ledgerEvent.findMany({
-          where: { userId: wallet.userId, status: "posted" },
+          where: { userId: wallet.userId, status: { not: "voided" } },
           orderBy: { createdAt: "asc" },
         });
-        const postedDelta = events.reduce(
+        const postedEvents = events.filter(
+          (event) => event.status === "posted",
+        );
+        const postedDelta = postedEvents.reduce(
           (sum, event) => sum + event.amountCoin,
           0,
         );
-        const escrowHeld = events
-          .filter((event) => event.eventType === "escrow_hold")
-          .reduce((sum, event) => sum + Math.abs(event.amountCoin), 0);
-        const releasedOrRefunded = events
-          .filter((event) =>
-            ["escrow_release", "refund_approved"].includes(event.eventType),
-          )
-          .reduce((sum, event) => sum + Math.abs(event.amountCoin), 0);
+        const holdEvents = postedEvents.filter(
+          (event) => event.eventType === "escrow_hold",
+        );
+        const bookingIds = [
+          ...new Set(
+            holdEvents
+              .map((event) => event.bookingId)
+              .filter((id): id is string => Boolean(id)),
+          ),
+        ];
+        const [bookings, terminalEvents] =
+          bookingIds.length > 0
+            ? await Promise.all([
+                this.prisma.booking.findMany({
+                  where: { id: { in: bookingIds } },
+                  select: { id: true, status: true },
+                }),
+                this.prisma.ledgerEvent.findMany({
+                  where: {
+                    bookingId: { in: bookingIds },
+                    status: { in: ["posted", "pending"] },
+                    OR: [
+                      {
+                        eventType: "refund_approved",
+                        userId: wallet.userId,
+                      },
+                      {
+                        eventType: "escrow_release",
+                        relatedUserId: wallet.userId,
+                      },
+                    ],
+                  },
+                  select: { bookingId: true },
+                }),
+              ])
+            : [[], []];
+        const terminalStatuses = new Set<BookingStatus>([
+          BookingStatus.completed,
+          BookingStatus.refunded,
+        ]);
+        const terminalBookingIds = new Set(
+          bookings
+            .filter((booking) => terminalStatuses.has(booking.status))
+            .map((booking) => booking.id),
+        );
+        terminalEvents.forEach((event) => {
+          if (event.bookingId) {
+            terminalBookingIds.add(event.bookingId);
+          }
+        });
+        const estimatedLockedCoin = holdEvents.reduce((sum, event) => {
+          if (event.bookingId && terminalBookingIds.has(event.bookingId)) {
+            return sum;
+          }
+          return sum + Math.abs(event.amountCoin);
+        }, 0);
+        const latestSnapshot = [...events]
+          .reverse()
+          .find(
+            (event) =>
+              event.balanceAfterCoin != null || event.lockedAfterCoin != null,
+          );
+        const latestBalanceCoin = latestSnapshot?.balanceAfterCoin ?? null;
+        const latestLockedCoin = latestSnapshot?.lockedAfterCoin ?? null;
 
         return {
           userId: wallet.userId,
           walletBalanceCoin: wallet.balanceCoin,
           walletLockedCoin: wallet.lockedCoin,
           postedDeltaCoin: postedDelta,
-          estimatedLockedCoin: Math.max(0, escrowHeld - releasedOrRefunded),
+          latestLedgerBalanceCoin: latestBalanceCoin,
+          latestLedgerLockedCoin: latestLockedCoin,
+          estimatedLockedCoin,
           eventCount: events.length,
-          needsReview:
-            wallet.lockedCoin !== Math.max(0, escrowHeld - releasedOrRefunded),
+          needsReview: wallet.lockedCoin !== estimatedLockedCoin,
         };
       }),
     );
@@ -1597,9 +1670,11 @@ export class MarketplaceService {
       severity?: string;
       action?: string;
       active?: boolean;
+      reason?: string;
     },
     context?: AdminAuditContext,
   ) {
+    const reason = requiredString(body.reason, "reason", 500);
     const rule = await this.prisma.moderationRule.create({
       data: {
         ruleType: requiredString(body.ruleType, "ruleType", 64),
@@ -1614,7 +1689,7 @@ export class MarketplaceService {
       "moderation_rule",
       rule.id,
       null,
-      rule,
+      { ...rule, reason },
       context,
     );
     return { data: rule, auditLog };
@@ -1628,9 +1703,11 @@ export class MarketplaceService {
       severity?: string;
       action?: string;
       active?: boolean;
+      reason?: string;
     },
     context?: AdminAuditContext,
   ) {
+    const reason = requiredString(body.reason, "reason", 500);
     const before = await this.prisma.moderationRule.findUnique({
       where: { id },
     });
@@ -1652,14 +1729,22 @@ export class MarketplaceService {
       "moderation_rule",
       rule.id,
       before,
-      rule,
+      { ...rule, reason },
       context,
     );
     return { data: rule, auditLog };
   }
 
-  async disableModerationRule(id: string, context?: AdminAuditContext) {
-    return this.updateModerationRule(id, { active: false }, context);
+  async disableModerationRule(
+    id: string,
+    body: { reason?: string },
+    context?: AdminAuditContext,
+  ) {
+    return this.updateModerationRule(
+      id,
+      { active: false, reason: body.reason },
+      context,
+    );
   }
 
   private async releaseBookingEscrow(
@@ -1667,6 +1752,7 @@ export class MarketplaceService {
     idempotencyKey: string,
     auditAction: string,
     context?: AdminAuditContext,
+    auditReason?: string,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({
@@ -1713,11 +1799,17 @@ export class MarketplaceService {
       }
 
       const guestWalletBefore = await this.ensureWallet(tx, booking.guestId);
+      const heldCoin = await this.getPostedEscrowHeldCoin(
+        tx,
+        booking.id,
+        booking.guestId,
+        booking.totalCoin,
+      );
       await this.applyWalletDelta(
         tx,
         booking.guestId,
         0,
-        -Math.min(booking.totalCoin, guestWalletBefore.lockedCoin),
+        -Math.min(heldCoin, guestWalletBefore.lockedCoin),
       );
       const hostWallet = await this.applyWalletDelta(
         tx,
@@ -1788,6 +1880,7 @@ export class MarketplaceService {
           afterJson: {
             releaseLedgerEventId: release.id,
             feeLedgerEventId: fee.id,
+            reason: auditReason ?? "user_completion",
           },
         },
       });
@@ -1849,6 +1942,25 @@ export class MarketplaceService {
     });
   }
 
+  private async getPostedEscrowHeldCoin(
+    tx: Tx,
+    bookingId: string,
+    userId: string,
+    fallbackCoin: number,
+  ) {
+    const held = await tx.ledgerEvent.aggregate({
+      where: {
+        bookingId,
+        userId,
+        eventType: "escrow_hold",
+        status: "posted",
+      },
+      _sum: { amountCoin: true },
+    });
+    const heldCoin = Math.abs(held._sum.amountCoin ?? 0);
+    return heldCoin > 0 ? heldCoin : fallbackCoin;
+  }
+
   private async applyWalletDelta(
     tx: Tx,
     userId: string,
@@ -1894,11 +2006,11 @@ export class MarketplaceService {
         beforeJson:
           beforeJson == null
             ? Prisma.JsonNull
-            : (beforeJson as Prisma.InputJsonValue),
+            : (sanitizeForLog(beforeJson) as Prisma.InputJsonValue),
         afterJson:
           afterJson == null
             ? Prisma.JsonNull
-            : (afterJson as Prisma.InputJsonValue),
+            : (sanitizeForLog(afterJson) as Prisma.InputJsonValue),
       },
     });
   }

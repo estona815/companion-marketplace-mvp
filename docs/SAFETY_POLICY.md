@@ -27,7 +27,9 @@ messages, booking location text, reports, and reviews.
 
 Admin actions must write `AdminAuditLog`. Current admin write paths cover
 profile approval/rejection, report resolution, booking refund/release, and
-moderation rule CRUD.
+moderation rule CRUD. Sensitive admin writes require a human-readable reason or
+note, and audit logs include actor role, request id, idempotency key, and
+sanitized before/after payloads.
 
 RBAC rule notes:
 

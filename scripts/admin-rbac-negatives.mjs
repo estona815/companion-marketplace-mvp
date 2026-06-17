@@ -40,7 +40,13 @@ const scenarios = [
     expect: 403,
     path: "/admin/moderation-rules",
     method: "POST",
-    body: { ruleType: "policy", pattern: "test", severity: "high", action: "block" },
+    body: {
+      ruleType: "policy",
+      pattern: "test",
+      severity: "high",
+      action: "block",
+      reason: "RBAC denial regression",
+    },
   },
   {
     label: "safety-admin allowed for moderation rule create",
@@ -58,6 +64,7 @@ const scenarios = [
       severity: "high",
       action: "review",
       active: true,
+      reason: "RBAC safety-admin positive regression",
     },
   },
 ];
@@ -90,7 +97,9 @@ for (const scenario of scenarios) {
   });
 
   if (response.status !== scenario.expect) {
-    throw new Error(`RBAC expected ${scenario.path} (${scenario.label}) to return ${scenario.expect}, got ${response.status}. body=${JSON.stringify(response.body)}`);
+    throw new Error(
+      `RBAC expected ${scenario.path} (${scenario.label}) to return ${scenario.expect}, got ${response.status}. body=${JSON.stringify(response.body)}`,
+    );
   }
 }
 

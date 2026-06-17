@@ -164,7 +164,9 @@ export function TrustSwipeHome() {
       <View style={styles.topBar}>
         <View>
           <Text style={styles.eyebrow}>Companion MVP</Text>
-          <Text style={styles.title}>공개장소 동행</Text>
+          <Text accessibilityRole="header" style={styles.title}>
+            공개장소 동행
+          </Text>
         </View>
         <View style={styles.iconRow}>
           <Pressable
@@ -393,6 +395,7 @@ function DiscoverScreen({
       </View>
 
       <ImageBackground
+        accessibilityLabel={`${host.nickname} 프로필 사진`}
         source={{ uri: host.photoUrl }}
         imageStyle={styles.cardImage}
         style={styles.card}
@@ -514,6 +517,7 @@ function DetailScreen({
         <Text style={styles.linkText}>홈으로</Text>
       </Pressable>
       <ImageBackground
+        accessibilityLabel={`${host.nickname} 프로필 상세 사진`}
         source={{ uri: host.photoUrl }}
         imageStyle={styles.detailImage}
         style={styles.detailMedia}
