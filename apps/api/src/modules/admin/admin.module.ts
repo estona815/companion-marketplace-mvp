@@ -47,10 +47,7 @@ class AdminController {
 
   @Post("profile-reviews/:id/approve")
   @Roles("admin", "safety_admin")
-  approveProfile(
-    @Param("id") id: string,
-    @Headers() headers: RawHeaders,
-  ) {
+  approveProfile(@Param("id") id: string, @Headers() headers: RawHeaders) {
     return this.marketplace.approveProfile(id, this.adminContext(headers));
   }
 
@@ -61,11 +58,7 @@ class AdminController {
     @Headers() headers: RawHeaders,
     @Body() body: { reason?: string },
   ) {
-    return this.marketplace.rejectProfile(
-      id,
-      body,
-      this.adminContext(headers),
-    );
+    return this.marketplace.rejectProfile(id, body, this.adminContext(headers));
   }
 
   @Get("reports")
@@ -80,11 +73,7 @@ class AdminController {
     @Headers() headers: RawHeaders,
     @Body() body: { note?: string },
   ) {
-    return this.marketplace.resolveReport(
-      id,
-      body,
-      this.adminContext(headers),
-    );
+    return this.marketplace.resolveReport(id, body, this.adminContext(headers));
   }
 
   @Get("bookings")
@@ -98,11 +87,13 @@ class AdminController {
     @Param("id") id: string,
     @Headers("idempotency-key") idempotencyKey: string | undefined,
     @Headers() headers: RawHeaders,
+    @Body() body: { reason?: string },
   ) {
     const normalized = requireIdempotencyKey(idempotencyKey);
     return this.marketplace.refundBooking(
       id,
       normalized,
+      body,
       this.adminContext(headers, { idempotencyKey: normalized }),
     );
   }
@@ -113,11 +104,13 @@ class AdminController {
     @Param("id") id: string,
     @Headers("idempotency-key") idempotencyKey: string | undefined,
     @Headers() headers: RawHeaders,
+    @Body() body: { reason?: string },
   ) {
     const normalized = requireIdempotencyKey(idempotencyKey);
     return this.marketplace.releaseEscrowAdmin(
       id,
       normalized,
+      body,
       this.adminContext(headers, { idempotencyKey: normalized }),
     );
   }
@@ -158,6 +151,7 @@ class AdminController {
       severity?: string;
       action?: string;
       active?: boolean;
+      reason?: string;
     },
   ) {
     return this.marketplace.createModerationRule(
@@ -178,6 +172,7 @@ class AdminController {
       severity?: string;
       action?: string;
       active?: boolean;
+      reason?: string;
     },
   ) {
     return this.marketplace.updateModerationRule(
@@ -189,9 +184,14 @@ class AdminController {
 
   @Delete("moderation-rules/:id")
   @Roles("admin", "safety_admin")
-  disableModerationRule(@Param("id") id: string, @Headers() headers: RawHeaders) {
+  disableModerationRule(
+    @Param("id") id: string,
+    @Headers() headers: RawHeaders,
+    @Body() body: { reason?: string },
+  ) {
     return this.marketplace.disableModerationRule(
       id,
+      body,
       this.adminContext(headers),
     );
   }

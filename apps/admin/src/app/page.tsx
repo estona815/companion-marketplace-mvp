@@ -182,7 +182,7 @@ async function getAdminSnapshot() {
     fetchJson<ApiList<AuditRow>>(
       `/admin/audit-logs?actorRole=${encodeURIComponent(adminAuthContext.role)}&limit=200`,
       {
-      data: mockAdminAuditLogs,
+        data: mockAdminAuditLogs,
       },
     ),
   ]);
@@ -286,8 +286,8 @@ export default async function AdminHome() {
             <strong>안전 경계</strong>
             <p>{snapshot.dashboard.safetyBoundary ?? safetyBoundary.blocked}</p>
             <p>
-              현재 화면은 `{adminAuthContext.role}` 역할로 접근 중 (
-              actor: {adminAuthContext.actorId})
+              현재 화면은 `{adminAuthContext.role}` 역할로 접근 중 ( actor:{" "}
+              {adminAuthContext.actorId})
             </p>
           </div>
         </section>

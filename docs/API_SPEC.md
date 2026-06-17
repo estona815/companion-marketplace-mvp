@@ -3,6 +3,7 @@
 Protected endpoints require mock-session headers in this branch (not JWT yet).
 All money-moving endpoints require `Idempotency-Key`.
 Use one of:
+
 - `x-mock-role`: `guest | host | both | admin | safety_admin | finance_admin`
 - `x-mock-user-id`
 - `x-request-id`

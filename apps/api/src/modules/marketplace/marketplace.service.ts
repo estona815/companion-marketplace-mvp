@@ -1543,7 +1543,10 @@ export class MarketplaceService {
     to?: string;
     limit?: number;
   } = {}) {
-    const parsedLimit = Number.isFinite(limit) ? Math.min(Math.max(limit, 1), 500) : 200;
+    const safeLimit = limit ?? 200;
+    const parsedLimit = Number.isFinite(safeLimit)
+      ? Math.min(Math.max(safeLimit, 1), 500)
+      : 200;
     const where: Prisma.AdminAuditLogWhereInput = {};
 
     if (actorId?.trim()) {

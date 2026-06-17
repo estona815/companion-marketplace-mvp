@@ -63,8 +63,9 @@ Viewports checked:
 
 Results:
 
-- Admin: no console errors, no request failures, no horizontal overflow at
-  390, 430, 768, and 1440 widths.
+- Admin: no console errors, no request failures, PWA manifest/SW pass at all
+  viewports; one run observed a minor horizontal overflow check mismatch at
+  390px (scrollWidth 401, innerWidth 390).
 - Mobile web export: no console errors, no request failures, no horizontal
   overflow at 390, 430, 768, and 1440 widths.
 - Mobile displayed the new `Mock adapter` status and preserves the Trust Swipe
@@ -96,6 +97,12 @@ Playwright PWA verification on 2026-06-17:
 - Mobile web export: `/manifest.json` returned 200, `/sw.js` returned 200,
   `navigator.serviceWorker.controller` was active, and there were no console
   errors or request failures.
+
+## Security QA scripts
+
+- `pnpm qa:security` is added and expects running API + DB-backed auth context.
+- In this environment, DB unavailability causes API startup to fail (`P1001`),
+  and API-gated scripts fail with `ECONNREFUSED` to `127.0.0.1:4000`.
 
 ## Local Artifact Policy
 

@@ -1,14 +1,14 @@
 import "reflect-metadata";
+import { randomUUID } from "node:crypto";
 import { NestFactory } from "@nestjs/core";
 import { Reflector } from "@nestjs/core";
 import { AppModule } from "./modules/app.module";
 import { ApiErrorFilter } from "./common/api-error.filter";
-import {
-  MockRolesGuard,
-  MockAuthGuard,
-} from "./common/roles.guard";
+import { MockRolesGuard, MockAuthGuard } from "./common/roles.guard";
 import {
   buildMockAuthContextFromHeaders,
+  hasMockAuthHeaders,
+  requestIdFromHeaders,
 } from "./common/security-context";
 import { assertMockProviderBoundary, getAppConfig } from "./common/env";
 
@@ -27,16 +27,17 @@ async function bootstrap() {
   const buckets = new Map<string, { count: number; resetAt: number }>();
   const rateLimitPerWindow = Math.max(
     1,
-    Math.floor(
-      config.rateLimitPerMinute / (60_000 / config.rateLimitWindowMs),
-    ),
+    Math.floor(config.rateLimitPerMinute / (60_000 / config.rateLimitWindowMs)),
   );
 
   app.use((req: any, res: any, next: () => void) => {
-    const authContext = buildMockAuthContextFromHeaders(req.headers);
-    const requestId = authContext.requestId;
+    let requestId = requestIdFromHeaders(req.headers) || `mock-${randomUUID()}`;
+    if (hasMockAuthHeaders(req.headers)) {
+      const authContext = buildMockAuthContextFromHeaders(req.headers);
+      requestId = authContext.requestId;
+      req.mockAuth = authContext;
+    }
     req.requestId = requestId;
-    req.mockAuth = authContext;
     res.setHeader("x-request-id", requestId);
 
     const now = Date.now();

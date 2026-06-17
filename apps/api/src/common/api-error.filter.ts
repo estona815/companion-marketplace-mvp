@@ -5,7 +5,6 @@ import {
   HttpException,
   HttpStatus,
 } from "@nestjs/common";
-import type { Response } from "express";
 
 type HttpError = {
   statusCode?: number;
@@ -17,20 +16,24 @@ type HttpError = {
 export class ApiErrorFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
-    const response = ctx.getResponse<Response>();
+    const response = ctx.getResponse<{
+      status: (code: number) => { json: (payload: unknown) => void };
+    }>();
     const request = ctx.getRequest() as {
       path?: string;
       requestId?: string;
       headers?: Record<string, string | string[] | undefined>;
     };
 
-    const status = exception instanceof HttpException
-      ? exception.getStatus()
-      : HttpStatus.INTERNAL_SERVER_ERROR;
+    const status =
+      exception instanceof HttpException
+        ? exception.getStatus()
+        : HttpStatus.INTERNAL_SERVER_ERROR;
 
-    const rawError = exception instanceof HttpException
-      ? (exception.getResponse() as HttpError | string)
-      : "Internal server error";
+    const rawError =
+      exception instanceof HttpException
+        ? (exception.getResponse() as HttpError | string)
+        : "Internal server error";
     const code = toErrorCode(status);
 
     const message = (() => {

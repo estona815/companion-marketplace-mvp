@@ -30,8 +30,8 @@ const fallbackSnapshot: MobileSnapshot = {
 };
 
 const defaultMockHeaders = {
-  "x-mock-role": process.env.EXPO_PUBLIC_MOCK_ROLE ?? "admin",
-  "x-mock-user-id": process.env.EXPO_PUBLIC_MOCK_USER_ID ?? "user_admin_001",
+  "x-mock-role": process.env.EXPO_PUBLIC_MOCK_ROLE ?? "guest",
+  "x-mock-user-id": process.env.EXPO_PUBLIC_MOCK_USER_ID ?? "user_guest_001",
 };
 
 function getApiBaseUrl() {

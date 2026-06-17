@@ -97,7 +97,10 @@ function validateDatabaseUrl(databaseUrl: string) {
   if (!databaseUrl) {
     throw new Error("DATABASE_URL is required.");
   }
-  if (!databaseUrl.startsWith("postgresql://") && !databaseUrl.startsWith("postgres://")) {
+  if (
+    !databaseUrl.startsWith("postgresql://") &&
+    !databaseUrl.startsWith("postgres://")
+  ) {
     throw new Error("DATABASE_URL must use postgresql protocol.");
   }
 }

@@ -30,7 +30,8 @@ shell:
 - `pnpm --filter @companion/admin build`: pass, with local Next SWC
   code-signing warning but successful output
 - `pnpm build:mobile:web`: pass
-- Playwright admin viewports: 390, 430, 768, 1440 pass, no horizontal overflow
+- Playwright admin viewports: 430, 768, 1440 pass; 390px shows minor
+  horizontal overflow in one quick run and remains a follow-up item.
 - Playwright mobile viewports: 390, 430, 768, 1440 pass, no horizontal overflow
 - Admin PWA: `/manifest.webmanifest` 200, `/sw.js` 200, service worker
   controlled

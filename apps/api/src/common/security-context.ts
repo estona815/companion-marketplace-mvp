@@ -54,6 +54,22 @@ function toHeaderValue(value?: HeaderInput) {
   return value?.toString().trim() ?? "";
 }
 
+export function hasMockAuthHeaders(headers: Record<string, HeaderInput>) {
+  return Boolean(
+    toHeaderValue(headers["x-mock-session"]) ||
+    toHeaderValue(headers["x-mock-role"]) ||
+    toHeaderValue(headers["x-mock-user-id"]),
+  );
+}
+
+export function requestIdFromHeaders(headers: Record<string, HeaderInput>) {
+  return toHeaderValue(
+    ["x-request-id", "x-correlation-id", "x-request-id-legacy"]
+      .map((key) => toHeaderValue(headers[key]))
+      .find(Boolean),
+  );
+}
+
 export function normalizeMockRole(rawRole?: string): MockActorRole | undefined {
   const normalized = (rawRole ?? "").trim().toLowerCase();
   if (!normalized) {
@@ -72,9 +88,10 @@ export function normalizeMockRole(rawRole?: string): MockActorRole | undefined {
   return undefined;
 }
 
-function parseMockSessionHeader(
-  rawSession?: string,
-): { actorRole?: MockActorRole; actorId?: string } {
+function parseMockSessionHeader(rawSession?: string): {
+  actorRole?: MockActorRole;
+  actorId?: string;
+} {
   if (!rawSession) {
     return {};
   }
@@ -82,7 +99,8 @@ function parseMockSessionHeader(
     const parsed = JSON.parse(rawSession);
     if (parsed && typeof parsed === "object") {
       const parsedRole = normalizeMockRole(parsed.role);
-      const actorId = typeof parsed.userId === "string" ? parsed.userId.trim() : "";
+      const actorId =
+        typeof parsed.userId === "string" ? parsed.userId.trim() : "";
       return {
         actorId,
         actorRole: parsedRole,
@@ -97,8 +115,14 @@ function parseMockSessionHeader(
 export function buildMockAuthContextFromHeaders(
   headers: Record<string, HeaderInput>,
 ): MockAuthContext {
-  const session = parseMockSessionHeader(toHeaderValue(headers["x-mock-session"]));
-  const roleFromHeader = normalizeMockRole(toHeaderValue(headers["x-mock-role"]));
+  const rawRole = toHeaderValue(headers["x-mock-role"]);
+  const session = parseMockSessionHeader(
+    toHeaderValue(headers["x-mock-session"]),
+  );
+  const roleFromHeader = normalizeMockRole(rawRole);
+  if (rawRole && !roleFromHeader) {
+    throw new Error("unsupported mock role");
+  }
   const actorRole = (session.actorRole ??
     roleFromHeader ??
     "guest") as MockActorRole;
@@ -106,12 +130,7 @@ export function buildMockAuthContextFromHeaders(
     session.actorId ||
     toHeaderValue(headers["x-mock-user-id"]) ||
     defaultActorByRole[actorRole];
-  const requestId =
-    toHeaderValue(
-      ["x-request-id", "x-correlation-id", "x-request-id-legacy"]
-      .map((key) => toHeaderValue((headers as Record<string, HeaderInput>)[key]))
-      .find(Boolean),
-    ) || `mock-${randomUUID()}`;
+  const requestId = requestIdFromHeaders(headers) || `mock-${randomUUID()}`;
 
   if (!actorId) {
     throw new Error("mock actor id is required for mock auth");
@@ -156,7 +175,10 @@ export function sanitizeForLog(value: unknown): unknown {
       return;
     }
 
-    if (key.toLowerCase().includes("token") || key.toLowerCase().includes("secret")) {
+    if (
+      key.toLowerCase().includes("token") ||
+      key.toLowerCase().includes("secret")
+    ) {
       output[key] = "[redacted]";
       return;
     }
