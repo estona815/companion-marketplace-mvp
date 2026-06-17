@@ -56,6 +56,9 @@ Expected local entry points:
 - Database: Prisma schema plus seed data for Guest, Host, Admin, wallet, ledger,
   match request, chat room, booking, report, review, payout, moderation rules,
   and audit log.
+- PWA: Expo web and Next admin include manifests, SVG/PNG app icons, and
+  minimal pass-through service workers. The service workers claim clients for
+  installability checks but do not precache marketplace code.
 
 ## Mock Provider Boundary
 
@@ -79,10 +82,13 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm --filter @companion/admin build
+pnpm build:mobile:web
 ```
 
 Also verify API health and the admin/mobile UI with Playwright at 390px, 430px,
-768px, and desktop widths before release.
+768px, and desktop widths before release. For PWA QA, confirm `/manifest.json`
+on Expo web, `/manifest.webmanifest` on admin, and active service worker
+registration on both local origins.
 
 ## Google Drive Handoff
 

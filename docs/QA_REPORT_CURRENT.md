@@ -9,6 +9,7 @@ Generated: 2026-06-17
 - `pnpm typecheck`: pass
 - `pnpm test`: pass
 - `pnpm --filter @companion/admin build`: pass
+- `pnpm build:mobile:web`: pass
 - `pnpm --filter @companion/mobile exec expo start --web --port 8081 --clear`:
   pass
 
@@ -48,13 +49,24 @@ Results:
 
 ## PWA Check
 
-- Expo dev web returned HTML fallback for `/manifest.json`.
-- No `link rel="manifest"` was present in the rendered Expo dev page.
-- `navigator.serviceWorker` exists in the browser, but no controller was active.
+- Expo web: PWA shell added in `apps/mobile/public/index.html`,
+  `apps/mobile/public/manifest.json`, `apps/mobile/public/sw.js`, and
+  `apps/mobile/index.ts`.
+- Admin web: PWA shell added in `apps/admin/src/app/manifest.ts`,
+  `apps/admin/public/sw.js`, and `apps/admin/src/app/pwa-registration.tsx`.
 
-PWA service worker and production web manifest are not configured in this MVP.
-That is acceptable for the current mock development handoff, but must be added
-before a PWA release.
+The service workers are intentionally pass-through shells. They claim clients
+for installability and registration checks but do not precache marketplace code
+or enable push notifications.
+
+Playwright PWA verification on 2026-06-17:
+
+- Admin: `/manifest.webmanifest` returned 200, `/sw.js` returned 200,
+  `navigator.serviceWorker.controller` was active, and there were no console
+  errors or request failures.
+- Mobile web export: `/manifest.json` returned 200, `/sw.js` returned 200,
+  `navigator.serviceWorker.controller` was active, and there were no console
+  errors or request failures.
 
 ## Local Artifact Paths
 
