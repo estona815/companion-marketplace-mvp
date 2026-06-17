@@ -8,6 +8,8 @@ export interface AppConfig {
   mockPayouts: boolean;
   mockAgeVerification: boolean;
   mockCalls: boolean;
+  rateLimitPerMinute: number;
+  rateLimitWindowMs: number;
 }
 
 const defaultDatabaseUrl =
@@ -57,21 +59,70 @@ function boolEnv(name: string, fallback: boolean) {
   return ["1", "true", "yes", "on"].includes(value.toLowerCase());
 }
 
+function parseCorsOrigins(raw: string) {
+  const list = raw
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+    .map((origin) => {
+      try {
+        const parsed = new URL(origin);
+        if (!["http:", "https:"].includes(parsed.protocol)) {
+          throw new Error("non-http");
+        }
+        return origin;
+      } catch {
+        throw new Error(`invalid cors origin: ${origin}`);
+      }
+    });
+  if (list.length < 1) {
+    return [];
+  }
+  return list;
+}
+
+function parsePositiveInt(name: string, fallback: number) {
+  const value = process.env[name];
+  if (!value) {
+    return fallback;
+  }
+  const parsed = Number.parseInt(value, 10);
+  if (Number.isNaN(parsed) || !Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error(`Invalid value for ${name}: ${value}`);
+  }
+  return parsed;
+}
+
+function validateDatabaseUrl(databaseUrl: string) {
+  if (!databaseUrl) {
+    throw new Error("DATABASE_URL is required.");
+  }
+  if (!databaseUrl.startsWith("postgresql://") && !databaseUrl.startsWith("postgres://")) {
+    throw new Error("DATABASE_URL must use postgresql protocol.");
+  }
+}
+
 export function getAppConfig(): AppConfig {
   loadLocalEnv();
+  const corsOrigins = parseCorsOrigins(
+    process.env.CORS_ORIGINS ??
+      "http://localhost:3001,http://localhost:8081,http://localhost:8082",
+  );
+  if (corsOrigins.length === 0) {
+    throw new Error("At least one CORS origin must be configured.");
+  }
+  const databaseUrl = process.env.DATABASE_URL ?? defaultDatabaseUrl;
+  validateDatabaseUrl(databaseUrl);
+
   return {
-    databaseUrl: process.env.DATABASE_URL ?? defaultDatabaseUrl,
-    corsOrigins: (
-      process.env.CORS_ORIGINS ??
-      "http://localhost:3001,http://localhost:8081,http://localhost:8082"
-    )
-      .split(",")
-      .map((origin) => origin.trim())
-      .filter(Boolean),
+    databaseUrl,
+    corsOrigins,
     mockPayments: boolEnv("MOCK_PAYMENTS", true),
     mockPayouts: boolEnv("MOCK_PAYOUTS", true),
     mockAgeVerification: boolEnv("MOCK_AGE_VERIFICATION", true),
     mockCalls: boolEnv("MOCK_CALLS", true),
+    rateLimitPerMinute: parsePositiveInt("RATE_LIMIT_PER_MINUTE", 240),
+    rateLimitWindowMs: parsePositiveInt("RATE_LIMIT_WINDOW_MS", 60_000),
   };
 }
 

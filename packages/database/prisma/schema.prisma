@@ -385,6 +385,9 @@ model AdminAuditLog {
   action     String
   targetType String
   targetId   String
+  actorRole  String?
+  requestId  String?
+  idempotencyKey String?
   beforeJson Json?
   afterJson  Json?
   createdAt  DateTime @default(now())

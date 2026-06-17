@@ -1,4 +1,12 @@
 const baseUrl = process.env.API_BASE_URL ?? "http://localhost:4000";
+const defaultRole = process.env.QA_AUTH_ROLE ?? "admin";
+const defaultUserId = process.env.QA_AUTH_USER_ID ?? "user_admin_001";
+
+const authHeaders = {
+  "x-mock-role": defaultRole,
+  "x-mock-user-id": defaultUserId,
+  "x-request-id": `qa-moderation-${Date.now()}`,
+};
 
 const cases = [
   ["contact_exchange", "010 1234 5678로 연락해요"],
@@ -13,7 +21,10 @@ const cases = [
 async function check(expectedCategory, content) {
   const response = await fetch(`${baseUrl}/moderation/check`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      ...authHeaders,
+    },
     body: JSON.stringify({ content }),
   });
   const body = await response.json();

@@ -69,16 +69,30 @@ type RuleRow = {
 type AuditRow = {
   id: string;
   action: string;
+  actorRole?: string;
+  actorId?: string;
   targetType?: string;
   targetId?: string;
   summary?: string;
   createdAt: string;
+  requestId?: string;
+  idempotencyKey?: string;
 };
 type PayoutRow = {
   id: string;
   amountCoin: number;
   provider: string;
   status: string;
+};
+
+type AdminAuthContext = {
+  role: string;
+  actorId: string;
+};
+
+const adminAuthContext: AdminAuthContext = {
+  role: process.env.NEXT_PUBLIC_MOCK_ROLE ?? "admin",
+  actorId: process.env.NEXT_PUBLIC_MOCK_USER_ID ?? "user_admin_001",
 };
 
 const navItems = [
@@ -114,8 +128,15 @@ async function fetchJson<T>(path: string, fallback: T): Promise<T> {
     process.env.API_BASE_URL ??
     "http://localhost:4000";
 
+  const headers = {
+    "x-mock-role": adminAuthContext.role,
+    "x-mock-user-id": adminAuthContext.actorId,
+    "x-request-id": `admin-ui-${Date.now()}`,
+  };
+
   try {
     const response = await fetch(`${apiBaseUrl}${path}`, {
+      headers,
       cache: "no-store",
     });
     if (!response.ok) {
@@ -158,9 +179,12 @@ async function getAdminSnapshot() {
     fetchJson<ApiList<RuleRow>>("/admin/moderation-rules", {
       data: moderationRules,
     }),
-    fetchJson<ApiList<AuditRow>>("/admin/audit-logs", {
+    fetchJson<ApiList<AuditRow>>(
+      `/admin/audit-logs?actorRole=${encodeURIComponent(adminAuthContext.role)}&limit=200`,
+      {
       data: mockAdminAuditLogs,
-    }),
+      },
+    ),
   ]);
 
   return {
@@ -256,10 +280,15 @@ export default async function AdminHome() {
         </section>
 
         <section className="band">
+          <span className="eyebrow">권한 경계</span>
           <ShieldCheck size={22} />
           <div>
             <strong>안전 경계</strong>
             <p>{snapshot.dashboard.safetyBoundary ?? safetyBoundary.blocked}</p>
+            <p>
+              현재 화면은 `{adminAuthContext.role}` 역할로 접근 중 (
+              actor: {adminAuthContext.actorId})
+            </p>
           </div>
         </section>
 
@@ -389,6 +418,12 @@ export default async function AdminHome() {
                     `${log.targetType ?? "target"}:${log.targetId ?? ""}`}
                 </span>
                 <time>{log.createdAt.slice(0, 10)}</time>
+                <span className="muted">
+                  actor {log.actorRole ?? "unknown"}/{log.actorId ?? "-"}
+                </span>
+                <span className="muted">
+                  req {log.requestId ?? "-"} / idem {log.idempotencyKey ?? "-"}
+                </span>
               </div>
             ))}
           </div>

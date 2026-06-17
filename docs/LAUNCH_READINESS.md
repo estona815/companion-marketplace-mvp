@@ -47,11 +47,16 @@ shell:
   the database is unavailable.
 - API smoke, moderation regression, and ledger transaction scripts require
   `pnpm dev:api` plus a migrated/seeded DB.
+- Admin RBAC/audit hardening scripts now include mock auth boundaries and
+  security-negative checks (`pnpm qa:security`), but require running API server for
+  execution.
 
 ## Next Launch Gates
 
 - Run DB-backed migrate/seed/API smoke on a machine with Docker or PostgreSQL.
-- Run `pnpm qa:api-smoke`, `pnpm qa:moderation`, and `pnpm qa:ledger`.
+- Run `pnpm qa:api-smoke`, `pnpm qa:moderation`, `pnpm qa:ledger`, and
+  `pnpm qa:security`.
 - Add real auth/JWT middleware before private beta.
-- Add durable audit-search filters and admin role authorization.
+- Finalize durable admin audit-search filters in production API responses (actor
+  action/target/date filters are scaffolded in this branch).
 - Complete legal review before any live provider integration.

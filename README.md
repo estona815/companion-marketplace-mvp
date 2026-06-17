@@ -65,6 +65,9 @@ or adapters only.
 ```bash
 cp .env.example .env
 pnpm install
+pnpm db:generate
+pnpm db:migrate
+pnpm db:seed
 pnpm dev:api
 pnpm dev:admin
 pnpm dev:mobile
@@ -84,6 +87,7 @@ pnpm test
 pnpm qa:api-smoke
 pnpm qa:moderation
 pnpm qa:ledger
+pnpm qa:security
 pnpm db:generate
 pnpm db:migrate
 pnpm db:seed
@@ -128,6 +132,7 @@ pnpm dev:mobile
 - [Launch Readiness](docs/LAUNCH_READINESS.md)
 - [Provider Adapters](docs/PROVIDER_ADAPTERS.md)
 - [Safety Policy](docs/SAFETY_POLICY.md)
+- [Security and RBAC](docs/SECURITY_RBAC.md)
 - [Legal Review Required](docs/LEGAL_REVIEW_REQUIRED.md)
 - [GitHub Workflow](docs/GITHUB_WORKFLOW.md)
 - [Company Handoff](docs/COMPANY_HANDOFF.md)

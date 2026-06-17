@@ -1,7 +1,15 @@
 # API Spec
 
-All protected endpoints require JWT. All money-moving endpoints require
-`Idempotency-Key`.
+Protected endpoints require mock-session headers in this branch (not JWT yet).
+All money-moving endpoints require `Idempotency-Key`.
+Use one of:
+- `x-mock-role`: `guest | host | both | admin | safety_admin | finance_admin`
+- `x-mock-user-id`
+- `x-request-id`
+- `x-mock-session` JSON payload `{\"role\": \"admin\", \"userId\": \"...\"}`
+
+Public MVP note: no JWT middleware, no live auth provider. Failed authz responses use
+`{ error: { code, status, message }, request: { requestId, path } }`.
 
 Public MVP note: the current Nest app uses Prisma-backed persistence for the
 mock flow and mock provider responses. JWT enforcement, real payment capture,
@@ -82,7 +90,7 @@ not enabled.
 - `POST /admin/moderation-rules`
 - `PATCH /admin/moderation-rules/:id`
 - `DELETE /admin/moderation-rules/:id`
-- `GET /admin/audit-logs`
+- `GET /admin/audit-logs?actorId=...&actorRole=...&action=...&targetType=...&targetId=...&from=2026-06-17&to=2026-06-18&limit=200`
 
 ## Moderation
 

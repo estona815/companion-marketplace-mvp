@@ -1,10 +1,19 @@
 const baseUrl = process.env.API_BASE_URL ?? "http://localhost:4000";
+const defaultRole = process.env.QA_AUTH_ROLE ?? "admin";
+const defaultUserId = process.env.QA_AUTH_USER_ID ?? "user_admin_001";
+
+const authHeaders = {
+  "x-mock-role": defaultRole,
+  "x-mock-user-id": defaultUserId,
+  "x-request-id": `qa-api-smoke-${Date.now()}`,
+};
 
 async function request(path, init) {
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     headers: {
       "content-type": "application/json",
+      ...authHeaders,
       ...(init?.headers ?? {}),
     },
   });

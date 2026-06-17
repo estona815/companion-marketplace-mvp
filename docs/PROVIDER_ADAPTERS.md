@@ -10,6 +10,11 @@ Implemented interfaces live in
 - `PayoutProvider`
 - `CallProvider`
 
+Runtime boundary:
+
+- `apps/api/src/common/env.ts` enforces `MOCK_PAYMENTS`, `MOCK_PAYOUTS`,
+  `MOCK_AGE_VERIFICATION`, and `MOCK_CALLS` must remain true.
+
 Current adapters:
 
 - `mock_age_verification`
@@ -27,3 +32,7 @@ before serving requests.
 Coins are internal prepaid credits only. No blockchain, token, crypto trading,
 external wallet, live capture, live payout, live adult verification, or live call
 provider is connected.
+
+Any environment override that enables non-mock providers is blocked during bootstrap
+in this branch (`assertMockProviderBoundary`) to keep QA and launch-prep scope
+explicitly sandbox-only.

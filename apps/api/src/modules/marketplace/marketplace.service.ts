@@ -22,6 +22,7 @@ import {
   positiveInt,
   requiredString,
 } from "../../common/request";
+import type { AdminAuditContext } from "../../common/security-context";
 import {
   mockAgeVerificationProvider,
   mockPaymentProvider,
@@ -1279,7 +1280,7 @@ export class MarketplaceService {
     };
   }
 
-  async approveProfile(id: string) {
+  async approveProfile(id: string, context?: AdminAuditContext) {
     const profileId = id.replace(/^profile_review_/, "");
     const profile = await this.prisma.profile.update({
       where: { id: profileId },
@@ -1294,11 +1295,16 @@ export class MarketplaceService {
       profile.id,
       null,
       { reviewStatus: profile.reviewStatus },
+      context,
     );
     return { id, reviewStatus: profile.reviewStatus, auditLog };
   }
 
-  async rejectProfile(id: string, body: { reason?: string }) {
+  async rejectProfile(
+    id: string,
+    body: { reason?: string },
+    context?: AdminAuditContext,
+  ) {
     const profileId = id.replace(/^profile_review_/, "");
     const reason = optionalString(body.reason, 500) ?? "policy_review_failed";
     const profile = await this.prisma.profile.update({
@@ -1314,11 +1320,16 @@ export class MarketplaceService {
       profile.id,
       null,
       { reviewStatus: profile.reviewStatus, reason },
+      context,
     );
     return { id, reviewStatus: profile.reviewStatus, reason, auditLog };
   }
 
-  async resolveReport(id: string, body: { note?: string }) {
+  async resolveReport(
+    id: string,
+    body: { note?: string },
+    context?: AdminAuditContext,
+  ) {
     const note = optionalString(body.note, 500) ?? "resolved in admin";
     const report = await this.prisma.report.update({
       where: { id },
@@ -1330,6 +1341,7 @@ export class MarketplaceService {
       id,
       null,
       { status: report.status, adminNote: note },
+      context,
     );
     return { ...this.mapReport(report), auditLog };
   }
@@ -1347,7 +1359,11 @@ export class MarketplaceService {
     };
   }
 
-  async refundBooking(id: string, idempotencyKey: string) {
+  async refundBooking(
+    id: string,
+    idempotencyKey: string,
+    context?: AdminAuditContext,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({
         where: { id },
@@ -1408,7 +1424,10 @@ export class MarketplaceService {
       });
       const auditLog = await tx.adminAuditLog.create({
         data: {
-          adminId,
+          adminId: context?.actorId ?? adminId,
+          actorRole: context?.actorRole,
+          requestId: context?.requestId,
+          idempotencyKey: context?.idempotencyKey,
           action: "booking_refunded",
           targetType: "booking",
           targetId: id,
@@ -1424,11 +1443,16 @@ export class MarketplaceService {
     });
   }
 
-  async releaseEscrowAdmin(id: string, idempotencyKey: string) {
+  async releaseEscrowAdmin(
+    id: string,
+    idempotencyKey: string,
+    context?: AdminAuditContext,
+  ) {
     return this.releaseBookingEscrow(
       id,
       idempotencyKey,
       "booking_escrow_released",
+      context,
     );
   }
 
@@ -1500,21 +1524,79 @@ export class MarketplaceService {
     };
   }
 
-  async adminAuditLogs() {
+  async adminAuditLogs({
+    actorId,
+    actorRole,
+    action,
+    targetType,
+    targetId,
+    from,
+    to,
+    limit,
+  }: {
+    actorId?: string;
+    actorRole?: string;
+    action?: string;
+    targetType?: string;
+    targetId?: string;
+    from?: string;
+    to?: string;
+    limit?: number;
+  } = {}) {
+    const parsedLimit = Number.isFinite(limit) ? Math.min(Math.max(limit, 1), 500) : 200;
+    const where: Prisma.AdminAuditLogWhereInput = {};
+
+    if (actorId?.trim()) {
+      where.adminId = actorId.trim();
+    }
+    if (action?.trim()) {
+      where.action = action.trim();
+    }
+    if (targetType?.trim()) {
+      where.targetType = targetType.trim();
+    }
+    if (targetId?.trim()) {
+      where.targetId = targetId.trim();
+    }
+    if (actorRole?.trim()) {
+      where.actorRole = actorRole.trim();
+    }
+    if (from || to) {
+      const fromDate = from ? new Date(from) : undefined;
+      const toDate = to ? new Date(to) : undefined;
+      if (from && Number.isNaN(fromDate?.getTime())) {
+        throw new BadRequestException("from must be a valid ISO date.");
+      }
+      if (to && Number.isNaN(toDate?.getTime())) {
+        throw new BadRequestException("to must be a valid ISO date.");
+      }
+      where.createdAt = {};
+      if (fromDate) {
+        where.createdAt.gte = fromDate;
+      }
+      if (toDate) {
+        where.createdAt.lte = toDate;
+      }
+    }
+
     const logs = await this.prisma.adminAuditLog.findMany({
+      where,
       orderBy: { createdAt: "desc" },
-      take: 200,
+      take: parsedLimit,
     });
-    return { data: logs };
+    return { data: logs, total: logs.length };
   }
 
-  async createModerationRule(body: {
-    ruleType?: string;
-    pattern?: string;
-    severity?: string;
-    action?: string;
-    active?: boolean;
-  }) {
+  async createModerationRule(
+    body: {
+      ruleType?: string;
+      pattern?: string;
+      severity?: string;
+      action?: string;
+      active?: boolean;
+    },
+    context?: AdminAuditContext,
+  ) {
     const rule = await this.prisma.moderationRule.create({
       data: {
         ruleType: requiredString(body.ruleType, "ruleType", 64),
@@ -1530,6 +1612,7 @@ export class MarketplaceService {
       rule.id,
       null,
       rule,
+      context,
     );
     return { data: rule, auditLog };
   }
@@ -1543,6 +1626,7 @@ export class MarketplaceService {
       action?: string;
       active?: boolean;
     },
+    context?: AdminAuditContext,
   ) {
     const before = await this.prisma.moderationRule.findUnique({
       where: { id },
@@ -1566,18 +1650,20 @@ export class MarketplaceService {
       rule.id,
       before,
       rule,
+      context,
     );
     return { data: rule, auditLog };
   }
 
-  async disableModerationRule(id: string) {
-    return this.updateModerationRule(id, { active: false });
+  async disableModerationRule(id: string, context?: AdminAuditContext) {
+    return this.updateModerationRule(id, { active: false }, context);
   }
 
   private async releaseBookingEscrow(
     id: string,
     idempotencyKey: string,
     auditAction: string,
+    context?: AdminAuditContext,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({
@@ -1689,7 +1775,10 @@ export class MarketplaceService {
       });
       const auditLog = await tx.adminAuditLog.create({
         data: {
-          adminId,
+          adminId: context?.actorId ?? adminId,
+          actorRole: context?.actorRole,
+          requestId: context?.requestId,
+          idempotencyKey: context?.idempotencyKey,
           action: auditAction,
           targetType: "booking",
           targetId: id,
@@ -1788,10 +1877,14 @@ export class MarketplaceService {
     targetId: string,
     beforeJson: unknown,
     afterJson: unknown,
+    context?: AdminAuditContext,
   ) {
     return this.prisma.adminAuditLog.create({
       data: {
-        adminId,
+        adminId: context?.actorId ?? adminId,
+        actorRole: context?.actorRole,
+        requestId: context?.requestId,
+        idempotencyKey: context?.idempotencyKey,
         action,
         targetType,
         targetId,

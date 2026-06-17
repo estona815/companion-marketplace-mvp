@@ -28,6 +28,8 @@ DB note:
   unavailability (`P1001`).
 - `pnpm qa:api-smoke`, `pnpm qa:moderation`, and `pnpm qa:ledger` require a
   running migrated/seeded DB and API server.
+- `pnpm qa:security` also requires a running API server because it checks live RBAC
+  guard responses.
 - `pnpm qa:api-smoke` was attempted without `pnpm dev:api` and failed with
   `ECONNREFUSED :4000`, as expected in this environment.
 
@@ -39,6 +41,7 @@ Added scripts:
 - `pnpm qa:api-smoke`
 - `pnpm qa:moderation`
 - `pnpm qa:ledger`
+- `pnpm qa:security`
 
 Expected after DB startup:
 

@@ -28,3 +28,15 @@ messages, booking location text, reports, and reviews.
 Admin actions must write `AdminAuditLog`. Current admin write paths cover
 profile approval/rejection, report resolution, booking refund/release, and
 moderation rule CRUD.
+
+RBAC rule notes:
+
+- Admin API routes are restricted to `admin`, `safety_admin`, or `finance_admin`.
+- `ledger refund` and `release escrow` endpoints require `admin` or
+  `finance_admin`.
+- moderation actions require `admin` or `safety_admin`.
+
+Provider hardening note:
+
+- This branch is explicitly non-live: no real adult verification, calls, payment,
+  or payout provider.

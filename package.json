@@ -18,6 +18,7 @@
     "qa:api-smoke": "node scripts/api-smoke.mjs",
     "qa:moderation": "node scripts/moderation-regression.mjs",
     "qa:ledger": "node scripts/ledger-transaction-test.mjs",
+    "qa:security": "node scripts/admin-rbac-negatives.mjs",
     "db:generate": "pnpm --filter @companion/database db:generate",
     "db:migrate": "pnpm --filter @companion/database db:migrate",
     "db:seed": "pnpm --filter @companion/database db:seed"
