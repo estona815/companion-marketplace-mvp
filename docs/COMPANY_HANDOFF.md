@@ -60,9 +60,16 @@ Expected local entry points:
   mock flow. Money-moving endpoints require `Idempotency-Key` and use DB
   transactions for wallet, ledger, booking, refund, release, payout-pending, and
   audit-log changes.
-- Admin/mobile: admin reads DB-backed `/admin/*` endpoints with mock fallback;
-  mobile uses `EXPO_PUBLIC_API_BASE_URL` when set and falls back to the mock
-  adapter.
+- Admin/mobile: admin reads DB-backed `/admin/*` endpoints with mock admin
+  headers and mock fallback; mobile uses `EXPO_PUBLIC_API_BASE_URL` with mock
+  guest headers when set and falls back to the mock adapter.
+- Security shell: protected endpoints require explicit mock auth headers,
+  admin-family routes have role guards, sensitive admin writes require a
+  reason/note, and admin audit logs include actor role, request id, idempotency
+  key, and sanitized before/after payloads.
+- Ledger/reconciliation: booking refund/release/complete paths use
+  server-side transactions and reconciliation accounts for booking terminal
+  states plus release/refund events before flagging locked coin drift.
 - PWA: Expo web and Next admin include manifests, SVG/PNG app icons, and
   minimal pass-through service workers. The service workers claim clients for
   installability checks but do not precache marketplace code.
@@ -91,6 +98,7 @@ pnpm test
 pnpm qa:api-smoke
 pnpm qa:moderation
 pnpm qa:ledger
+pnpm qa:security
 pnpm --filter @companion/admin build
 pnpm build:mobile:web
 ```
@@ -99,8 +107,8 @@ Run the `qa:*` scripts after `docker compose up -d`, `pnpm db:migrate`,
 `pnpm db:seed`, and `pnpm dev:api`. Also verify API health and the
 admin/mobile UI with Playwright at 390px, 430px, 768px, and desktop widths
 before release. For PWA QA, confirm `/manifest.json` on Expo web,
-`/manifest.webmanifest` on admin, and active service worker registration on
-both local origins.
+`/manifest.webmanifest` on admin, active service worker registration on both
+local origins, no console errors/request failures, and no horizontal overflow.
 
 ## Google Drive Handoff
 

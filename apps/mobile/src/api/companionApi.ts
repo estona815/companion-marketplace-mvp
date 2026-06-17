@@ -29,6 +29,11 @@ const fallbackSnapshot: MobileSnapshot = {
   ledger: mockLedgerEvents,
 };
 
+const defaultMockHeaders = {
+  "x-mock-role": process.env.EXPO_PUBLIC_MOCK_ROLE ?? "guest",
+  "x-mock-user-id": process.env.EXPO_PUBLIC_MOCK_USER_ID ?? "user_guest_001",
+};
+
 function getApiBaseUrl() {
   const env = (
     globalThis as {
@@ -39,8 +44,17 @@ function getApiBaseUrl() {
   return env?.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, "");
 }
 
+function buildMockHeaders() {
+  return {
+    ...defaultMockHeaders,
+    "x-request-id": `mobile-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  };
+}
+
 async function fetchJson<T>(baseUrl: string, path: string, fallback: T) {
-  const response = await fetch(`${baseUrl}${path}`);
+  const response = await fetch(`${baseUrl}${path}`, {
+    headers: buildMockHeaders(),
+  });
   if (!response.ok) {
     return fallback;
   }

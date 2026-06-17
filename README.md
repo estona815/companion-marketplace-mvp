@@ -53,8 +53,14 @@ Implemented in this branch:
   reports, reviews, moderation rules, ledger, payouts, and admin audit logs.
 - Transactional wallet/ledger/booking state changes with idempotency-key replay
   protection for money-moving endpoints.
+- Mock auth/RBAC shell for protected endpoints, with admin-family role guards,
+  structured error responses, request ids, audit context, and required admin
+  reasons for sensitive write actions.
+- Ledger reconciliation that checks booking terminal states and related
+  release/refund events before flagging locked-coin drift.
 - Admin and mobile app API-adapter structure with mock fallback when local API
-  or DB is unavailable.
+  or DB is unavailable. The admin adapter uses mock admin headers; the mobile
+  adapter uses mock guest headers.
 
 Production integrations are intentionally disabled. Payment, payout, adult
 verification, phone, call, and storage behavior is represented by mock providers
@@ -65,6 +71,9 @@ or adapters only.
 ```bash
 cp .env.example .env
 pnpm install
+pnpm db:generate
+pnpm db:migrate
+pnpm db:seed
 pnpm dev:api
 pnpm dev:admin
 pnpm dev:mobile
@@ -84,6 +93,7 @@ pnpm test
 pnpm qa:api-smoke
 pnpm qa:moderation
 pnpm qa:ledger
+pnpm qa:security
 pnpm db:generate
 pnpm db:migrate
 pnpm db:seed
@@ -128,6 +138,7 @@ pnpm dev:mobile
 - [Launch Readiness](docs/LAUNCH_READINESS.md)
 - [Provider Adapters](docs/PROVIDER_ADAPTERS.md)
 - [Safety Policy](docs/SAFETY_POLICY.md)
+- [Security and RBAC](docs/SECURITY_RBAC.md)
 - [Legal Review Required](docs/LEGAL_REVIEW_REQUIRED.md)
 - [GitHub Workflow](docs/GITHUB_WORKFLOW.md)
 - [Company Handoff](docs/COMPANY_HANDOFF.md)

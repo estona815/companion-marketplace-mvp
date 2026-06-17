@@ -385,10 +385,17 @@ model AdminAuditLog {
   action     String
   targetType String
   targetId   String
+  actorRole  String?
+  requestId  String?
+  idempotencyKey String?
   beforeJson Json?
   afterJson  Json?
   createdAt  DateTime @default(now())
 
   @@index([adminId, createdAt])
+  @@index([actorRole, createdAt])
+  @@index([action, createdAt])
   @@index([targetType, targetId])
+  @@index([requestId])
+  @@index([idempotencyKey])
 }

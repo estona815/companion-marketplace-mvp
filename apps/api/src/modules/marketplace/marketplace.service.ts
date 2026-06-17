@@ -23,6 +23,10 @@ import {
   requiredString,
 } from "../../common/request";
 import {
+  sanitizeForLog,
+  type AdminAuditContext,
+} from "../../common/security-context";
+import {
   mockAgeVerificationProvider,
   mockPaymentProvider,
   mockPayoutProvider,
@@ -1279,7 +1283,7 @@ export class MarketplaceService {
     };
   }
 
-  async approveProfile(id: string) {
+  async approveProfile(id: string, context?: AdminAuditContext) {
     const profileId = id.replace(/^profile_review_/, "");
     const profile = await this.prisma.profile.update({
       where: { id: profileId },
@@ -1294,13 +1298,18 @@ export class MarketplaceService {
       profile.id,
       null,
       { reviewStatus: profile.reviewStatus },
+      context,
     );
     return { id, reviewStatus: profile.reviewStatus, auditLog };
   }
 
-  async rejectProfile(id: string, body: { reason?: string }) {
+  async rejectProfile(
+    id: string,
+    body: { reason?: string },
+    context?: AdminAuditContext,
+  ) {
     const profileId = id.replace(/^profile_review_/, "");
-    const reason = optionalString(body.reason, 500) ?? "policy_review_failed";
+    const reason = requiredString(body.reason, "reason", 500);
     const profile = await this.prisma.profile.update({
       where: { id: profileId },
       data: {
@@ -1314,12 +1323,17 @@ export class MarketplaceService {
       profile.id,
       null,
       { reviewStatus: profile.reviewStatus, reason },
+      context,
     );
     return { id, reviewStatus: profile.reviewStatus, reason, auditLog };
   }
 
-  async resolveReport(id: string, body: { note?: string }) {
-    const note = optionalString(body.note, 500) ?? "resolved in admin";
+  async resolveReport(
+    id: string,
+    body: { note?: string },
+    context?: AdminAuditContext,
+  ) {
+    const note = requiredString(body.note, "note", 500);
     const report = await this.prisma.report.update({
       where: { id },
       data: { status: "resolved", adminNote: note, resolvedAt: new Date() },
@@ -1330,6 +1344,7 @@ export class MarketplaceService {
       id,
       null,
       { status: report.status, adminNote: note },
+      context,
     );
     return { ...this.mapReport(report), auditLog };
   }
@@ -1347,7 +1362,13 @@ export class MarketplaceService {
     };
   }
 
-  async refundBooking(id: string, idempotencyKey: string) {
+  async refundBooking(
+    id: string,
+    idempotencyKey: string,
+    body: { reason?: string },
+    context?: AdminAuditContext,
+  ) {
+    const reason = requiredString(body.reason, "reason", 500);
     return this.prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({
         where: { id },
@@ -1378,14 +1399,18 @@ export class MarketplaceService {
         };
       }
 
+      const heldCoin = await this.getPostedEscrowHeldCoin(
+        tx,
+        booking.id,
+        booking.guestId,
+        booking.totalCoin,
+      );
+      const guestWalletBefore = await this.ensureWallet(tx, booking.guestId);
       const wallet = await this.applyWalletDelta(
         tx,
         booking.guestId,
-        booking.totalCoin,
-        -Math.min(
-          booking.totalCoin,
-          (await this.ensureWallet(tx, booking.guestId)).lockedCoin,
-        ),
+        heldCoin,
+        -Math.min(heldCoin, guestWalletBefore.lockedCoin),
       );
       const updated = await tx.booking.update({
         where: { id },
@@ -1398,21 +1423,25 @@ export class MarketplaceService {
           relatedUserId: booking.hostId,
           bookingId: booking.id,
           eventType: "refund_approved",
-          amountCoin: booking.totalCoin,
+          amountCoin: heldCoin,
           balanceAfterCoin: wallet.balanceCoin,
           lockedAfterCoin: wallet.lockedCoin,
           status: "posted",
           idempotencyKey,
           description: "Admin approved refund",
+          metadataJson: { reason },
         },
       });
       const auditLog = await tx.adminAuditLog.create({
         data: {
-          adminId,
+          adminId: context?.actorId ?? adminId,
+          actorRole: context?.actorRole,
+          requestId: context?.requestId,
+          idempotencyKey: context?.idempotencyKey,
           action: "booking_refunded",
           targetType: "booking",
           targetId: id,
-          afterJson: { ledgerEventId: ledger.id },
+          afterJson: { ledgerEventId: ledger.id, reason },
         },
       });
 
@@ -1424,11 +1453,19 @@ export class MarketplaceService {
     });
   }
 
-  async releaseEscrowAdmin(id: string, idempotencyKey: string) {
+  async releaseEscrowAdmin(
+    id: string,
+    idempotencyKey: string,
+    body: { reason?: string },
+    context?: AdminAuditContext,
+  ) {
+    const reason = requiredString(body.reason, "reason", 500);
     return this.releaseBookingEscrow(
       id,
       idempotencyKey,
       "booking_escrow_released",
+      context,
+      reason,
     );
   }
 
@@ -1448,31 +1485,91 @@ export class MarketplaceService {
     const results = await Promise.all(
       wallets.map(async (wallet) => {
         const events = await this.prisma.ledgerEvent.findMany({
-          where: { userId: wallet.userId, status: "posted" },
+          where: { userId: wallet.userId, status: { not: "voided" } },
           orderBy: { createdAt: "asc" },
         });
-        const postedDelta = events.reduce(
+        const postedEvents = events.filter(
+          (event) => event.status === "posted",
+        );
+        const postedDelta = postedEvents.reduce(
           (sum, event) => sum + event.amountCoin,
           0,
         );
-        const escrowHeld = events
-          .filter((event) => event.eventType === "escrow_hold")
-          .reduce((sum, event) => sum + Math.abs(event.amountCoin), 0);
-        const releasedOrRefunded = events
-          .filter((event) =>
-            ["escrow_release", "refund_approved"].includes(event.eventType),
-          )
-          .reduce((sum, event) => sum + Math.abs(event.amountCoin), 0);
+        const holdEvents = postedEvents.filter(
+          (event) => event.eventType === "escrow_hold",
+        );
+        const bookingIds = [
+          ...new Set(
+            holdEvents
+              .map((event) => event.bookingId)
+              .filter((id): id is string => Boolean(id)),
+          ),
+        ];
+        const [bookings, terminalEvents] =
+          bookingIds.length > 0
+            ? await Promise.all([
+                this.prisma.booking.findMany({
+                  where: { id: { in: bookingIds } },
+                  select: { id: true, status: true },
+                }),
+                this.prisma.ledgerEvent.findMany({
+                  where: {
+                    bookingId: { in: bookingIds },
+                    status: { in: ["posted", "pending"] },
+                    OR: [
+                      {
+                        eventType: "refund_approved",
+                        userId: wallet.userId,
+                      },
+                      {
+                        eventType: "escrow_release",
+                        relatedUserId: wallet.userId,
+                      },
+                    ],
+                  },
+                  select: { bookingId: true },
+                }),
+              ])
+            : [[], []];
+        const terminalStatuses = new Set<BookingStatus>([
+          BookingStatus.completed,
+          BookingStatus.refunded,
+        ]);
+        const terminalBookingIds = new Set(
+          bookings
+            .filter((booking) => terminalStatuses.has(booking.status))
+            .map((booking) => booking.id),
+        );
+        terminalEvents.forEach((event) => {
+          if (event.bookingId) {
+            terminalBookingIds.add(event.bookingId);
+          }
+        });
+        const estimatedLockedCoin = holdEvents.reduce((sum, event) => {
+          if (event.bookingId && terminalBookingIds.has(event.bookingId)) {
+            return sum;
+          }
+          return sum + Math.abs(event.amountCoin);
+        }, 0);
+        const latestSnapshot = [...events]
+          .reverse()
+          .find(
+            (event) =>
+              event.balanceAfterCoin != null || event.lockedAfterCoin != null,
+          );
+        const latestBalanceCoin = latestSnapshot?.balanceAfterCoin ?? null;
+        const latestLockedCoin = latestSnapshot?.lockedAfterCoin ?? null;
 
         return {
           userId: wallet.userId,
           walletBalanceCoin: wallet.balanceCoin,
           walletLockedCoin: wallet.lockedCoin,
           postedDeltaCoin: postedDelta,
-          estimatedLockedCoin: Math.max(0, escrowHeld - releasedOrRefunded),
+          latestLedgerBalanceCoin: latestBalanceCoin,
+          latestLedgerLockedCoin: latestLockedCoin,
+          estimatedLockedCoin,
           eventCount: events.length,
-          needsReview:
-            wallet.lockedCoin !== Math.max(0, escrowHeld - releasedOrRefunded),
+          needsReview: wallet.lockedCoin !== estimatedLockedCoin,
         };
       }),
     );
@@ -1500,21 +1597,84 @@ export class MarketplaceService {
     };
   }
 
-  async adminAuditLogs() {
+  async adminAuditLogs({
+    actorId,
+    actorRole,
+    action,
+    targetType,
+    targetId,
+    from,
+    to,
+    limit,
+  }: {
+    actorId?: string;
+    actorRole?: string;
+    action?: string;
+    targetType?: string;
+    targetId?: string;
+    from?: string;
+    to?: string;
+    limit?: number;
+  } = {}) {
+    const safeLimit = limit ?? 200;
+    const parsedLimit = Number.isFinite(safeLimit)
+      ? Math.min(Math.max(safeLimit, 1), 500)
+      : 200;
+    const where: Prisma.AdminAuditLogWhereInput = {};
+
+    if (actorId?.trim()) {
+      where.adminId = actorId.trim();
+    }
+    if (action?.trim()) {
+      where.action = action.trim();
+    }
+    if (targetType?.trim()) {
+      where.targetType = targetType.trim();
+    }
+    if (targetId?.trim()) {
+      where.targetId = targetId.trim();
+    }
+    if (actorRole?.trim()) {
+      where.actorRole = actorRole.trim();
+    }
+    if (from || to) {
+      const fromDate = from ? new Date(from) : undefined;
+      const toDate = to ? new Date(to) : undefined;
+      if (from && Number.isNaN(fromDate?.getTime())) {
+        throw new BadRequestException("from must be a valid ISO date.");
+      }
+      if (to && Number.isNaN(toDate?.getTime())) {
+        throw new BadRequestException("to must be a valid ISO date.");
+      }
+      where.createdAt = {};
+      if (fromDate) {
+        where.createdAt.gte = fromDate;
+      }
+      if (toDate) {
+        where.createdAt.lte = toDate;
+      }
+    }
+
     const logs = await this.prisma.adminAuditLog.findMany({
+      where,
       orderBy: { createdAt: "desc" },
-      take: 200,
+      take: parsedLimit,
     });
-    return { data: logs };
+    return { data: logs, total: logs.length };
   }
 
-  async createModerationRule(body: {
-    ruleType?: string;
-    pattern?: string;
-    severity?: string;
-    action?: string;
-    active?: boolean;
-  }) {
+  async createModerationRule(
+    body: {
+      ruleType?: string;
+      pattern?: string;
+      severity?: string;
+      action?: string;
+      active?: boolean;
+      reason?: string;
+    },
+    context?: AdminAuditContext,
+  ) {
+    const reason = requiredString(body.reason, "reason", 500);
     const rule = await this.prisma.moderationRule.create({
       data: {
         ruleType: requiredString(body.ruleType, "ruleType", 64),
@@ -1529,7 +1689,8 @@ export class MarketplaceService {
       "moderation_rule",
       rule.id,
       null,
-      rule,
+      { ...rule, reason },
+      context,
     );
     return { data: rule, auditLog };
   }
@@ -1542,8 +1703,11 @@ export class MarketplaceService {
       severity?: string;
       action?: string;
       active?: boolean;
+      reason?: string;
     },
+    context?: AdminAuditContext,
   ) {
+    const reason = requiredString(body.reason, "reason", 500);
     const before = await this.prisma.moderationRule.findUnique({
       where: { id },
     });
@@ -1565,19 +1729,30 @@ export class MarketplaceService {
       "moderation_rule",
       rule.id,
       before,
-      rule,
+      { ...rule, reason },
+      context,
     );
     return { data: rule, auditLog };
   }
 
-  async disableModerationRule(id: string) {
-    return this.updateModerationRule(id, { active: false });
+  async disableModerationRule(
+    id: string,
+    body: { reason?: string },
+    context?: AdminAuditContext,
+  ) {
+    return this.updateModerationRule(
+      id,
+      { active: false, reason: body.reason },
+      context,
+    );
   }
 
   private async releaseBookingEscrow(
     id: string,
     idempotencyKey: string,
     auditAction: string,
+    context?: AdminAuditContext,
+    auditReason?: string,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({
@@ -1624,11 +1799,17 @@ export class MarketplaceService {
       }
 
       const guestWalletBefore = await this.ensureWallet(tx, booking.guestId);
+      const heldCoin = await this.getPostedEscrowHeldCoin(
+        tx,
+        booking.id,
+        booking.guestId,
+        booking.totalCoin,
+      );
       await this.applyWalletDelta(
         tx,
         booking.guestId,
         0,
-        -Math.min(booking.totalCoin, guestWalletBefore.lockedCoin),
+        -Math.min(heldCoin, guestWalletBefore.lockedCoin),
       );
       const hostWallet = await this.applyWalletDelta(
         tx,
@@ -1689,13 +1870,17 @@ export class MarketplaceService {
       });
       const auditLog = await tx.adminAuditLog.create({
         data: {
-          adminId,
+          adminId: context?.actorId ?? adminId,
+          actorRole: context?.actorRole,
+          requestId: context?.requestId,
+          idempotencyKey: context?.idempotencyKey,
           action: auditAction,
           targetType: "booking",
           targetId: id,
           afterJson: {
             releaseLedgerEventId: release.id,
             feeLedgerEventId: fee.id,
+            reason: auditReason ?? "user_completion",
           },
         },
       });
@@ -1757,6 +1942,25 @@ export class MarketplaceService {
     });
   }
 
+  private async getPostedEscrowHeldCoin(
+    tx: Tx,
+    bookingId: string,
+    userId: string,
+    fallbackCoin: number,
+  ) {
+    const held = await tx.ledgerEvent.aggregate({
+      where: {
+        bookingId,
+        userId,
+        eventType: "escrow_hold",
+        status: "posted",
+      },
+      _sum: { amountCoin: true },
+    });
+    const heldCoin = Math.abs(held._sum.amountCoin ?? 0);
+    return heldCoin > 0 ? heldCoin : fallbackCoin;
+  }
+
   private async applyWalletDelta(
     tx: Tx,
     userId: string,
@@ -1788,21 +1992,25 @@ export class MarketplaceService {
     targetId: string,
     beforeJson: unknown,
     afterJson: unknown,
+    context?: AdminAuditContext,
   ) {
     return this.prisma.adminAuditLog.create({
       data: {
-        adminId,
+        adminId: context?.actorId ?? adminId,
+        actorRole: context?.actorRole,
+        requestId: context?.requestId,
+        idempotencyKey: context?.idempotencyKey,
         action,
         targetType,
         targetId,
         beforeJson:
           beforeJson == null
             ? Prisma.JsonNull
-            : (beforeJson as Prisma.InputJsonValue),
+            : (sanitizeForLog(beforeJson) as Prisma.InputJsonValue),
         afterJson:
           afterJson == null
             ? Prisma.JsonNull
-            : (afterJson as Prisma.InputJsonValue),
+            : (sanitizeForLog(afterJson) as Prisma.InputJsonValue),
       },
     });
   }
