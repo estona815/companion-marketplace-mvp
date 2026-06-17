@@ -33,3 +33,16 @@ Important constraints:
 - approved profiles only in discovery
 - booking escrow state changes happen server-side only
 
+## Seed Data
+
+`packages/database/prisma/seed.ts` creates a public-MVP mock dataset:
+
+- Admin, Guest, and Host users.
+- Guest pending profile with 3 uploaded photos.
+- Approved Host profile with tags and 3 photos.
+- Internal coin wallet, coin purchase, match request fee, and booking escrow
+  ledger events.
+- Accepted match request, chat room, public-place booking, one check-in, report,
+  review, payout request, moderation rules, and admin audit log.
+
+All generated provider references are mock-only.

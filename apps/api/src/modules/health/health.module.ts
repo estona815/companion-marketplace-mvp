@@ -7,13 +7,12 @@ class HealthController {
     return {
       ok: true,
       service: "companion-api",
-      mode: "public-mvp"
+      mode: "public-mvp",
     };
   }
 }
 
 @Module({
-  controllers: [HealthController]
+  controllers: [HealthController],
 })
 export class HealthModule {}
-

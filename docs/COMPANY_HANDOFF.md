@@ -12,6 +12,13 @@ cp .env.example .env
 pnpm install
 ```
 
+If `pnpm` is not available:
+
+```bash
+corepack enable pnpm
+corepack prepare pnpm@9.15.9 --activate
+```
+
 ## Run Local Services
 
 ```bash
@@ -28,6 +35,71 @@ pnpm dev:api
 pnpm dev:admin
 pnpm dev:mobile
 ```
+
+Expected local entry points:
+
+- API health: `http://localhost:4000/health`
+- Admin console: `http://localhost:3001`
+- Expo mobile: QR/native/web options printed by Expo CLI
+
+## Implemented MVP Flow
+
+- Mobile: onboarding, mock adult check, role/profile/photo review state, Trust
+  Swipe discovery, Host detail, 40-character match request, moderated chat,
+  report/block paths, wallet/ledger, escrow booking, mutual check-in,
+  completion, and review submission.
+- API: mock auth, profiles, matching, chat, bookings, wallet, moderation,
+  reports, reviews, admin dashboard, profile review, reports, bookings, ledger,
+  payouts, moderation rules, and audit logs.
+- Admin: dashboard plus profile review, reports, bookings, ledger, payouts,
+  moderation rules, and audit log views.
+- Database: Prisma schema plus seed data for Guest, Host, Admin, wallet, ledger,
+  match request, chat room, booking, report, review, payout, moderation rules,
+  and audit log.
+
+## Mock Provider Boundary
+
+These are intentionally not production integrations in this repo:
+
+- `mock_age_verification`
+- `mock-phone-verification`
+- `mock_payment_provider`
+- `mock_internal_wallet`
+- `mock_payout_provider`
+- `mock-object-storage`
+
+Coins are internal prepaid credits only. They are not blockchain, crypto, token,
+or external wallet assets.
+
+## QA Before Handoff
+
+```bash
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm --filter @companion/admin build
+```
+
+Also verify API health and the admin/mobile UI with Playwright at 390px, 430px,
+768px, and desktop widths before release.
+
+## Google Drive Handoff
+
+Store generated QA reports, screenshots, build logs, and release notes in the
+Google Drive folder:
+
+```text
+companion-marketplace-mvp-handoff/
+  qa/
+  screenshots/
+  build-logs/
+  handoff-docs/
+```
+
+Do not keep large screenshots, logs, reports, zips, or build artifacts in the
+repo. Keep local files limited to source, dependency install output, and active
+development files.
 
 ## First Useful Branches
 
@@ -46,4 +118,3 @@ git checkout -b feature/admin-review-queue
 - Do not commit real payment credentials.
 - Do not enable live payout or live adult verification in public branches.
 - Keep all risky integrations behind mockable provider adapters.
-
