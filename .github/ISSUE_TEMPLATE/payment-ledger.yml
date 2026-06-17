@@ -1,0 +1,18 @@
+name: Payment And Ledger
+description: Coin, wallet, escrow, refund, or payout issue
+title: "[ledger] "
+labels: ["ledger"]
+body:
+  - type: textarea
+    id: event
+    attributes:
+      label: Ledger Event Or Flow
+    validations:
+      required: true
+  - type: textarea
+    id: invariant
+    attributes:
+      label: Required Invariant
+    validations:
+      required: true
+

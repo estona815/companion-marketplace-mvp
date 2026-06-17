@@ -1,0 +1,18 @@
+name: Trust And Safety
+description: Moderation, reports, blocks, or policy issue
+title: "[trust-safety] "
+labels: ["trust-safety"]
+body:
+  - type: textarea
+    id: risk
+    attributes:
+      label: Risk
+    validations:
+      required: true
+  - type: textarea
+    id: action
+    attributes:
+      label: Proposed Action
+    validations:
+      required: true
+

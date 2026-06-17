@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Companion MVP",
+    "slug": "companion-marketplace-mvp",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "companionmvp",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#F7FAFC"
+      }
+    }
+  }
+}
+

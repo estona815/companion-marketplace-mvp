@@ -1,0 +1,23 @@
+{
+  "name": "companion-marketplace-mvp",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Adult-only safety-first social companionship marketplace MVP scaffold.",
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "dev": "pnpm --parallel dev:api dev:admin",
+    "dev:mobile": "pnpm --filter @companion/mobile dev",
+    "dev:api": "pnpm --filter @companion/api dev",
+    "dev:admin": "pnpm --filter @companion/admin dev",
+    "lint": "pnpm --recursive lint",
+    "typecheck": "pnpm --recursive typecheck",
+    "test": "pnpm --recursive test",
+    "db:generate": "pnpm --filter @companion/database db:generate",
+    "db:migrate": "pnpm --filter @companion/database db:migrate",
+    "db:seed": "pnpm --filter @companion/database db:seed"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}
+

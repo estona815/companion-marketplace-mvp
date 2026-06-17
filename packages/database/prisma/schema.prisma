@@ -1,0 +1,333 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  guest
+  host
+  both
+  admin
+}
+
+enum AccountStatus {
+  active
+  limited
+  suspended
+  deleted
+}
+
+enum ReviewStatus {
+  draft
+  pending_review
+  approved
+  rejected
+  suspended
+}
+
+enum BookingStatus {
+  draft
+  pending_host_confirmation
+  pending_guest_payment
+  paid_escrow
+  checkin_pending
+  active
+  extension_pending
+  completed
+  cancelled
+  disputed
+  refunded
+}
+
+enum ModerationStatus {
+  allowed
+  blocked
+  pending_review
+  deleted_by_admin
+}
+
+model User {
+  id                String        @id @default(cuid())
+  email             String?       @unique
+  phone             String?       @unique
+  authProvider      String        @default("email")
+  role              UserRole      @default(guest)
+  genderRole        String?
+  birthdateVerified Boolean       @default(false)
+  ageGatePassed     Boolean       @default(false)
+  status            AccountStatus @default(active)
+  riskScore         Int           @default(0)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  deletedAt         DateTime?
+
+  profile       Profile?
+  wallet        CoinWallet?
+  ledgerEvents  LedgerEvent[]
+  sentMessages  Message[]
+  reports       Report[]       @relation("ReporterReports")
+  receivedReports Report[]     @relation("TargetReports")
+}
+
+model Profile {
+  id                  String       @id @default(cuid())
+  userId              String       @unique
+  nickname            String
+  nicknameChangedAt   DateTime?
+  bio                 String?
+  regionCity          String?
+  mbti                String?
+  nationalityType     String?
+  languages           String[]     @default([])
+  jobTag              String?
+  dateStyles          String[]     @default([])
+  visibilityStatus    String       @default("private")
+  reviewStatus        ReviewStatus @default(draft)
+  faceVisibility      String       @default("private")
+  hourlyRateCoin      Int          @default(100)
+  matchRequestFeeCoin Int          @default(1)
+  rankingVisible      Boolean      @default(true)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  user   User           @relation(fields: [userId], references: [id])
+  tags   ProfileTag[]
+  photos ProfilePhoto[]
+}
+
+model ProfileTag {
+  id        String  @id @default(cuid())
+  profileId String
+  category  String
+  value     String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, category, value])
+}
+
+model ProfilePhoto {
+  id              String       @id @default(cuid())
+  profileId       String
+  imageUrl        String
+  blurUrl         String?
+  sortOrder       Int          @default(0)
+  faceVisibility  String       @default("private")
+  reviewStatus    ReviewStatus @default(pending_review)
+  rejectionReason String?
+  aiFlag          Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  profile         Profile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model CoinWallet {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  balanceCoin Int      @default(0)
+  lockedCoin  Int      @default(0)
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id])
+}
+
+model LedgerEvent {
+  id              String   @id @default(cuid())
+  userId          String
+  relatedUserId   String?
+  bookingId       String?
+  eventType       String
+  amountCoin      Int
+  currencyAmount  Decimal?
+  platformFeeCoin Int      @default(0)
+  taxCoin         Int      @default(0)
+  status          String   @default("posted")
+  idempotencyKey  String   @unique
+  metadataJson    Json     @default("{}")
+  createdAt       DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id])
+}
+
+model Payment {
+  id                String   @id @default(cuid())
+  userId            String
+  provider          String
+  providerPaymentId String?
+  skuType           String
+  amountCurrency    Decimal
+  amountCoin        Int
+  status            String
+  receiptData       Json?
+  createdAt         DateTime @default(now())
+
+  @@unique([provider, providerPaymentId])
+}
+
+model MatchRequest {
+  id               String           @id @default(cuid())
+  guestId          String
+  hostId           String
+  message40        String
+  feeCoin          Int
+  status           String           @default("sent")
+  moderationStatus ModerationStatus @default(allowed)
+  createdAt        DateTime         @default(now())
+  respondedAt      DateTime?
+  chatRoom         ChatRoom?
+}
+
+model ChatRoom {
+  id             String        @id @default(cuid())
+  matchRequestId String?       @unique
+  guestId        String
+  hostId         String
+  status         String        @default("open")
+  createdAt      DateTime      @default(now())
+  matchRequest   MatchRequest? @relation(fields: [matchRequestId], references: [id])
+  messages       Message[]
+  bookings       Booking[]
+}
+
+model Message {
+  id               String           @id @default(cuid())
+  roomId           String
+  senderId         String
+  messageType      String           @default("text")
+  content          String?
+  moderationStatus ModerationStatus @default(allowed)
+  blockedReason    String?
+  createdAt        DateTime         @default(now())
+  room             ChatRoom         @relation(fields: [roomId], references: [id])
+  sender           User             @relation(fields: [senderId], references: [id])
+}
+
+model Booking {
+  id                   String          @id @default(cuid())
+  guestId              String
+  hostId               String
+  roomId               String
+  startAt              DateTime
+  endAt                DateTime
+  locationLabel        String
+  locationCategory     String
+  publicPlaceConfirmed Boolean         @default(false)
+  hourlyRateCoin       Int
+  durationHours        Decimal
+  transportationFeeCoin Int            @default(0)
+  nominationFeeCoin    Int             @default(0)
+  totalCoin            Int
+  platformFeeCoin      Int
+  hostPayoutCoin       Int
+  status               BookingStatus   @default(draft)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  room                 ChatRoom        @relation(fields: [roomId], references: [id])
+  checkins             BookingCheckin[]
+  extensions           BookingExtension[]
+  reviews              Review[]
+}
+
+model BookingCheckin {
+  id              String   @id @default(cuid())
+  bookingId       String
+  userId          String
+  method          String
+  checkedInAt     DateTime @default(now())
+  safetyConfirmed Boolean  @default(false)
+  metadataJson    Json     @default("{}")
+  booking         Booking  @relation(fields: [bookingId], references: [id])
+
+  @@unique([bookingId, userId])
+}
+
+model BookingExtension {
+  id              String   @id @default(cuid())
+  bookingId       String
+  requestedBy     String
+  durationHours   Decimal
+  additionalCoin  Int
+  guestConfirmed  Boolean  @default(false)
+  hostConfirmed   Boolean  @default(false)
+  paymentStatus   String   @default("pending")
+  status          String   @default("proposed")
+  createdAt       DateTime @default(now())
+  booking         Booking  @relation(fields: [bookingId], references: [id])
+}
+
+model Review {
+  id              String       @id @default(cuid())
+  bookingId       String
+  reviewerId      String
+  revieweeId      String
+  rating          Int
+  content         String?
+  visibilityRole  String
+  reviewStatus    ReviewStatus @default(pending_review)
+  rejectionReason String?
+  createdAt       DateTime     @default(now())
+  booking         Booking      @relation(fields: [bookingId], references: [id])
+
+  @@unique([bookingId, reviewerId, revieweeId])
+}
+
+model Report {
+  id           String   @id @default(cuid())
+  reporterId   String
+  targetUserId String?
+  targetType   String
+  targetId     String
+  category     String
+  content      String?
+  status       String   @default("open")
+  adminNote    String?
+  createdAt    DateTime @default(now())
+  resolvedAt   DateTime?
+  reporter     User     @relation("ReporterReports", fields: [reporterId], references: [id])
+  targetUser   User?    @relation("TargetReports", fields: [targetUserId], references: [id])
+}
+
+model ModerationRule {
+  id       String  @id @default(cuid())
+  ruleType String
+  pattern  String
+  severity String
+  action   String
+  active   Boolean @default(true)
+}
+
+model PayoutAccount {
+  id                    String @id @default(cuid())
+  userId                String @unique
+  country               String
+  payoutMethod          String
+  bankInfoEncrypted     Bytes?
+  paypalEmailEncrypted  Bytes?
+  taxInfoEncrypted      Bytes?
+  status                String @default("pending_review")
+}
+
+model Payout {
+  id                   String   @id @default(cuid())
+  userId               String
+  amountCoin           Int
+  amountCurrency       Decimal
+  taxWithholdingAmount Decimal  @default(0)
+  platformFeeAmount    Decimal  @default(0)
+  provider             String
+  status               String   @default("requested")
+  createdAt            DateTime @default(now())
+  paidAt               DateTime?
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  action     String
+  targetType String
+  targetId   String
+  beforeJson Json?
+  afterJson  Json?
+  createdAt  DateTime @default(now())
+}
+

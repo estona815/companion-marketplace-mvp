@@ -1,0 +1,16 @@
+node_modules
+.env
+.env.local
+.env.*.local
+dist
+build
+.turbo
+.next
+.expo
+coverage
+*.log
+.DS_Store
+apps/mobile/.expo
+apps/mobile/web-build
+packages/database/prisma/dev.db
+

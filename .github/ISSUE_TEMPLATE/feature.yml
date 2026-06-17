@@ -1,0 +1,20 @@
+name: Feature
+description: Build a small product feature
+title: "[feature] "
+labels: ["feature"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What user or operator outcome should this create?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: List the concrete checks for done.
+    validations:
+      required: true
+
