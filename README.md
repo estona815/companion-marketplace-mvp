@@ -47,6 +47,8 @@ Implemented in this branch:
 - Next admin console for dashboard, profile review, reports, bookings, ledger,
   payouts, moderation rules, and audit logs.
 - Prisma schema and seed data for the same mock flow.
+- PWA shell metadata for Expo web and Next admin: manifests, app icons, and
+  pass-through service workers that avoid persistent app-code caching.
 
 Production integrations are intentionally disabled. Payment, payout, adult
 verification, phone, call, and storage behavior is represented by mock providers
@@ -69,6 +71,7 @@ pnpm format:check
 pnpm dev:mobile
 pnpm dev:api
 pnpm dev:admin
+pnpm build:mobile:web
 pnpm lint
 pnpm typecheck
 pnpm test

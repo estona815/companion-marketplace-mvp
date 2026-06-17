@@ -9,6 +9,7 @@
     "dev:mobile": "pnpm --filter @companion/mobile dev",
     "dev:api": "pnpm --filter @companion/api dev",
     "dev:admin": "pnpm --filter @companion/admin dev",
+    "build:mobile:web": "pnpm --filter @companion/mobile build:web",
     "format": "prettier --write \"**/*.{ts,tsx,md,json,css}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,md,json,css}\"",
     "lint": "pnpm --recursive lint",
